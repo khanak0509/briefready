@@ -67,16 +67,53 @@ export const NEG_PRE_RE = new RegExp(
   [
     'do\\s?n\'?t(?: really)? (?:need|want|require)', 'dont need', 'do not (?:need|want|require)',
     'does\\s?n\'?t need', 'no need(?: for| of| to)?', 'not (?:needed|required|necessary)',
+    'do(?:n\'?t| not) (?:add|include|build|make|put)', 'avoid', 'leave out', 'bina',
     'never', 'without', 'skip', 'exclude', 'excluding', 'except', 'no longer', 'not\\s+(?:a|an|the)\\b',
-    'won\'?t need', 'we\\s?n\'?t need', 'no\\b(?!\\s+(?:more|less|later|earlier|sooner)\\s+than)', 'not\\b',
+    'won\'?t need', 'we\\s?n\'?t need', 'no\\b(?!\\s*,|\\s+(?:more|less|later|earlier|sooner)\\s+than)', 'not\\b',
   ].map((s) => `(?:\\b${s})`).join('|'), 'iu');
 
-// Hindi-English word order: "online payment nahi chahiye"
-export const NEG_POST_RE = /^\W*(?:is |are |will be )?(?:nahi|nhi|nahin|mat)\b|^\W*(?:is |are |will be )?not (?:needed|required|necessary)\b/iu;
+// Hindi-English word order: "online payment nahi chahiye", "blog section nahi chahiye", "chat mat banao".
+// Up to two nouns may sit in between, but never another verb: "payment chahiye blog nahi" keeps payment.
+const GAP = '(?:(?!(?:chahiye|hai|hain|ho|hona|karna|and|aur|or|ya|but|par|lekin|bina)\\b)[\\p{L}-]+\\s+){0,2}';
+const MAT = 'mat\\s+(?:do|dena|\\p{L}+(?:ao|na|iye|iyega|o))\\b'; // needs a verb, so "yoga mat" is safe
+export const NEG_POST_RE = new RegExp(
+  `^\\s*${GAP}(?:(?:nahi|nhi|nahin)\\b|${MAT})|^\\s*ke\\s+bina\\b(?!\\s+(?:nahi|nhi|nahin))` +
+  `|^\\W*(?:\\p{L}+\\s+)?(?:(?:is|are|will be)\\s+)?(?:not|isn'?t|aren'?t)\\s+(?:really\\s+)?(?:needed|required|necessary)\\b`, 'iu');
+export const NEG_INSIDE_RE = new RegExp(`\\b(?:nahi|nhi|nahin)\\b|\\b${MAT}`, 'iu');
 
-export const NEG_IGNORE_RE = /\bnot (?:just|only|sure|certain|too|very|that|yet|decided)\b|\bno problem\b|\bnot a problem\b/giu;
+// Words that look like a negation but do not exclude anything. Blanked out before the negation check.
+export const NEG_IGNORE_RE = new RegExp(
+  [
+    // double negatives mean "needed": "not without X", "can't do without X", "X ke bina nahi chalega"
+    "(?:can'?t|cannot|won'?t|don'?t|not|never)(?:\\s+\\w+){0,3}\\s+without", 'ke\\s+bina\\s+(?:nahi|nhi|nahin)',
+    'not (?:just|only|sure|certain|too|very|that|yet|decided|bad|optional|mandatory|compulsory|a must)',
+    "(?:do not|don'?t) (?:need|want) (?:just|only)", "(?:do not|don'?t) (?:forget|miss|worry|mind)",
+    'no (?:problem|issues?|doubt|rush|hurry|worries)', 'not a problem', 'why not',
+    // what the client has today, not what they refuse: "we have no website yet"
+    "(?:(?:we|i)(?: \\w+)? have|there(?:'s| is| are)) no(?! (?:need|requirement))", '(?:we|i) never had',
+    'pata (?:nahi|nhi|nahin)', 'kyu?n? (?:nahi|nhi|nahin)', '(?:nahi|nhi|nahin) toh?',
+  ].map((x) => `\\b${x}\\b`).join('|'), 'giu');
 
-export const LIMIT_RE = /\b(?:no more than|not more than|at most|up to|upto|maximum|max|cannot exceed|can'?t exceed|not exceed|can'?t go (?:beyond|above|over)|under|below|not above|at least|minimum|min|within)\b/iu;
+// A negation (or a past price) stops here and does not reach the words that follow.
+export const NEG_STOP_RE = new RegExp(
+  [
+    '\\b(?:only|just|sirf|instead)\\b', // "no blog, only a contact form"
+    ',\\s*(?:(?:please|pls|also|and|we|i)\\s+)*(?:need|want|add|include|make|build|keep)\\b', // "no blog, add a gallery"
+    "\\b(?:(?:not|isn'?t|aren'?t)\\s+(?:needed|required|necessary)|nahi|nhi|nahin)\\b[^,]*,", // "blog not needed, form ..."
+  ].join('|'), 'giu');
+export const PAST_STOP_RE = /,\s+(?:(?:so|and|toh?)\s+)?(?:(?:my|our|mera|hamara)\s+budget|i|we)\b/giu;
+export const SOFT_STOP_RE = /\b(?:is|are|would be)\s+(?:optional|nice|good|great|a bonus)\b[^,]*,/giu; // "blog is optional, form ..."
+// "no blog, contact form is needed": the need is stated after the words
+export const NEED_POST_RE = /^\s*(?:[\p{L}-]+\s+){0,2}?(?:(?:is|are)\s+)?(?:needed|required|a must|must|chahiye|zaroori)\b/iu;
+
+// Limits need an amount next to them: "within 2 weeks" is a limit, "within the app" is not.
+const AMT = '(?:₹|\\$|(?:rs|inr|an?|one|two|three|four|five|six|seven|eight|nine|ten|twenty|ek|do|teen|char|paanch|das|dedh|dhai)\\b|\\d)';
+export const LIMIT_RE = new RegExp(
+  "\\b(?:no more than|not more than|no less than|at most|up to|upto|maximum|max|(?:can ?not|can'?t|not) exceed|can'?t go (?:beyond|above|over)" +
+  "|(?:do not|don'?t|cannot|can'?t|won'?t)\\s+(?:\\w+\\s+){1,4}?more than|not (?:above|over)|nothing (?:above|over)|under|below|at least|minimum|min|within)" +
+  `(?:\\s+(?:budget|price|pages|of|is|hai|about)){0,3}\\s*${AMT}`, 'iu');
+// the same after the amount: "5 pages max", "30k se zyada nahi"
+export const LIMIT_POST_RE = /(?:\bmax(?:imum)?|\btops|\bat most|\bor less|\bse (?:zyada|jyada|upar|kam) (?:nahi|nhi|nahin|mat))\b/iu;
 
 // Reference to a price/date that belongs to the past or to someone else.
 export const PAST_RE = new RegExp(
