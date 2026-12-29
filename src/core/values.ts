@@ -7,35 +7,102 @@ export interface Money { amount: number; hi?: number; currency: 'INR' | 'USD' | 
 export interface DateVal { day?: number; month?: number; year?: number; relative?: boolean }
 
 const MULT: Record<string, number> = {
-  k: 1e3, thousand: 1e3, hazaar: 1e3, hazar: 1e3, l: 1e5, lac: 1e5, lacs: 1e5, lakh: 1e5, lakhs: 1e5,
-  cr: 1e7, crore: 1e7, crores: 1e7, m: 1e6, million: 1e6,
+  k: 1e3, l: 1e5, cr: 1e7, m: 1e6,
+  hundred: 1e2, sau: 1e2, thousand: 1e3, hazaar: 1e3, hazar: 1e3, hajaar: 1e3, hajar: 1e3,
+  lac: 1e5, lacs: 1e5, lakh: 1e5, lakhs: 1e5, crore: 1e7, crores: 1e7, million: 1e6,
 };
+// Longest first, so "lakhs" is not read as "lakh" + "s".
+const LONG_MULT = 'hundred|sau|thousand|hazaar|hazar|hajaar|hajar|lakhs?|lacs?|crores?|million';
+
+const ONES: Record<string, number> = {
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
+};
+const TENS: Record<string, number> = {
+  twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90,
+};
+const WORDS: Record<string, number> = {
+  ...ONES, ...TENS,
+  ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17,
+  eighteen: 18, nineteen: 19,
+  ek: 1, do: 2, teen: 3, char: 4, chaar: 4, paanch: 5, panch: 5, chhe: 6, saat: 7, aath: 8, nau: 9, das: 10,
+  pandrah: 15, bees: 20, pachees: 25, pachis: 25, tees: 30, chalis: 40, pachaas: 50, pachas: 50,
+  // Hindi has single words for these fractions: "dedh lakh" = 1.5 lakh, "dhai hazaar" = 2.5 thousand
+  dedh: 1.5, dhai: 2.5, adhai: 2.5, aadha: 0.5,
+};
+const alt = (o: Record<string, number>, skip = '') =>
+  Object.keys(o).filter((w) => w !== skip).sort((x, y) => y.length - x.length).join('|');
+// "do" is also English, so it is matched separately: "I can do 30k" must not turn into 2.
+const WORD_NUM =
+  `(?:(?:${alt(TENS)})[\\s-]+(?:${alt(ONES)})|saa?dhe\\s+(?:${alt(WORDS)})|half\\s+an?|(?<!\\b(?:can|could|will|would|should|must|to|i|we|you|please|pls)\\s+)do|(?:${alt(WORDS, 'do')}))(?:\\s+and\\s+a\\s+half)?`;
+
+/** "twenty five" -> 25, "one and a half" -> 1.5, "saadhe teen" -> 3.5 */
+function wordValue(w: string): number {
+  if (/^half\s+an?$/.test(w)) return 0.5;
+  let n = /\s+and\s+a\s+half$/.test(w) || /^saa?dhe\s/.test(w) ? 0.5 : 0;
+  for (const part of w.replace(/\s+and\s+a\s+half$/, '').split(/[\s-]+/)) n += WORDS[part] ?? 0;
+  return n;
+}
+
+// 25000 | 25,000 | 1,00,000 (Indian grouping) | 2.5   but not the list "10,12,15"
+const DIGITS = '(?:\\d{1,3}(?:,\\d{2,3})*,\\d{3}|\\d+)(?:\\.\\d+)?';
+const CUR_PRE = '(?:₹|\\brs\\.?|\\binr|\\$|\\busd)';
+const CUR_POST = '(?:\\/-|rs\\b|rupees?\\b|rupa(?:y|iy)[ae]\\b|inr\\b|usd\\b|dollars?\\b)';
+const AMOUNT =
+  `(${CUR_PRE}\\s*)?(?:(?<![a-z\\d.,])(${DIGITS})(?:\\s*(${LONG_MULT}|k|cr|l|m))?|\\b(${WORD_NUM}|an?(?=\\s+(?:${LONG_MULT})))(?:[\\s-]+(${LONG_MULT}))?)` +
+  `(?=\\s*${CUR_POST}|(?![a-z\\d]|[.,]\\d))(\\s*${CUR_POST})?`;
+
+interface Amount { base: number; mult: number; start: number; end: number; marked: boolean; prefixed: boolean; word: boolean }
+
+function readAmounts(s: string): Amount[] {
+  const out: Amount[] = [];
+  for (const m of s.matchAll(new RegExp(AMOUNT, 'g'))) {
+    const mult = MULT[m[3] ?? m[5]] ?? 1;
+    const base = m[2] ? parseFloat(m[2].replace(/,/g, '')) : /^an?$/.test(m[4]) ? 1 : wordValue(m[4]);
+    const cur: Amount = {
+      base, mult, start: m.index, end: m.index + m[0].length,
+      marked: mult > 1 || !!m[1] || !!m[6], prefixed: !!m[1], word: !m[2],
+    };
+    // "2 lakh 50 thousand" is one amount, written in two pieces
+    const prev = out[out.length - 1];
+    if (prev && mult > 1 && mult < prev.mult && base * mult < prev.mult && !cur.prefixed && /^\s+$/.test(s.slice(prev.end, cur.start))) {
+      prev.base = (prev.base * prev.mult + base * mult) / mult;
+      prev.mult = mult;
+      prev.end = cur.end;
+    } else out.push(cur);
+  }
+  return out;
+}
+
+const UNIT = '(?:-?\\s*(?:pages?|screens?|sections?|days?|weeks?|months?|years?|hours?|hrs?|mins?|minutes?|products?|users?|items?|photos?|images?|people|rounds?|revisions?|words?|din|hafte|mahine)\\b|\\s*%)';
+const JOIN = /^\s*(?:[–—-]|to|se)\s*$/;
 
 export function parseMoney(raw: string): Money | null {
   const s = raw.toLowerCase();
-  const cur: Money['currency'] = /₹|\brs\b|\brs\.|\binr\b|rupee|rupay|\/-/.test(s) ? 'INR' : /\$|\busd\b|dollar/.test(s) ? 'USD' : 'unknown';
-  const re = /(\d[\d,]*(?:\.\d+)?)\s*(k|thousand|hazaar|hazar|lakhs?|lacs?|l|crores?|cr|million|m)?\b/g;
-  const nums: number[] = [];
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(s))) {
-    const base = parseFloat(m[1].replace(/,/g, ''));
-    if (Number.isNaN(base)) continue;
-    nums.push(base * (m[2] ? MULT[m[2]] : 1));
+  const currency: Money['currency'] = /₹|\brs\b|\drs\b|\brs\.|\binr|rupee|rupa(?:y|iy)|\/-/.test(s) ? 'INR' : /\$|\busd|dollar/.test(s) ? 'USD' : 'unknown';
+  const all = readAmounts(s);
+
+  // Ranges first: "20-25k", "1.5L–2L", "between 20 and 25 thousand"
+  for (let i = 0; i + 1 < all.length; i++) {
+    const [a, b] = [all[i], all[i + 1]];
+    const gap = s.slice(a.end, b.start);
+    const between = /\bbetween\s*$/.test(s.slice(0, a.start)) && /^\s*(?:and|&)\s*$/.test(gap);
+    if (!(JOIN.test(gap) || between) || !(a.marked || b.marked)) continue;
+    // in "20-25k" the k belongs to both numbers; in "500-1k" it does not
+    const lowMult = a.mult === 1 && b.mult > 1 && a.base < b.base ? b.mult : a.mult;
+    const pair = [Math.round(a.base * lowMult), Math.round(b.base * b.mult)];
+    return { amount: Math.min(...pair), hi: Math.max(...pair), currency };
   }
-  if (!nums.length) return null;
-  // "1.5L-2L" -> range; two numbers joined by a dash or "to"
-  if (nums.length >= 2 && /[–—-]|\bto\b/.test(s)) {
-    return { amount: Math.min(nums[0], nums[1]), hi: Math.max(nums[0], nums[1]), currency: cur };
-  }
-  return { amount: nums[0], currency: cur };
+
+  const one = all.find((x) => x.marked) ?? all.find((x) => isBareAmount(s, x));
+  return one ? { amount: Math.round(one.base * one.mult), currency } : null;
 }
 
-const WORDS: Record<string, number> = {
-  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
-  eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17,
-  eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50,
-  ek: 1, do: 2, teen: 3, char: 4, paanch: 5, panch: 5, chhe: 6, saat: 7, aath: 8, nau: 9, das: 10,
-};
+/** A plain number is only money if it is big enough and is not counting something or part of a date. */
+function isBareAmount(s: string, x: Amount): boolean {
+  if (x.word || x.base < 100) return false; // "budget 25" could mean 25 or 25k: do not guess
+  if (new RegExp(`^${UNIT}`).test(s.slice(x.end))) return false;
+  return !(/^20\d\d$/.test(String(x.base)) && new RegExp(`(?:${MON}[\\s,'’]*|\\d[/.-])$`).test(s.slice(0, x.start)));
+}
 
 export function parseNumber(raw: string): number | null {
   const s = raw.toLowerCase();
