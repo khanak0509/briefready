@@ -103,6 +103,7 @@ export function Page({ crumbs, actions, children }: { crumbs: { label: string }[
   return (
     <div className="flex flex-col min-h-dvh md:h-dvh md:min-h-0">
       <header className="h-12 shrink-0 flex items-center gap-3 border-b border-line px-4 md:px-5 bg-canvas/95 backdrop-blur sticky top-0 z-20">
+        <h1 className="sr-only">BriefReady: turn vague client requests into evidence-linked briefs</h1>
         <div className="md:hidden flex items-center gap-1.5"><Logo size={20} /><span className="text-[14px] font-semibold tracking-[-0.02em]">BriefReady</span></div>
         <nav aria-label="Breadcrumb" className="hidden md:flex items-center gap-1 text-[13.5px] min-w-0">
           {crumbs.map((c, i) => (
@@ -114,7 +115,6 @@ export function Page({ crumbs, actions, children }: { crumbs: { label: string }[
         </nav>
         <div className="ml-auto flex items-center gap-2">{actions}</div>
       </header>
-      <h1 className="sr-only">BriefReady: turn vague client requests into evidence-linked briefs</h1>
       <main className="flex-1 min-h-0 pb-16 md:pb-0 overflow-y-auto overflow-x-hidden scrollbar-thin">{children}</main>
     </div>
   );
