@@ -50,15 +50,15 @@ export const VAGUE: VagueEntry[] = [
 // Hedging / optionality: a wish, not a requirement.
 export const SOFT_RE = new RegExp(
   [
-    'would be nice', 'nice to have', 'good to have', 'bonus', 'optional', 'ideally', 'if time(?: permits)?',
-    'if (?:the )?budget allows', 'phase 2', 'second phase', 'later on', 'baad mein', 'accha hoga', 'acha hoga',
+    'would be nice', 'nice to have', 'good to have', 'bonus', '(?<!not )optional', 'not (?:mandatory|compulsory|a must)', 'ideally', 'if time(?: permits)?',
+    'if (?:the )?budget allows', 'phase 2', 'second phase', 'later on', 'baad m(?:ein|e|ai)(?: dekh(?:enge|te hain))?', 'acc?h?ha hoga',
     'could also', 'may also', 'maybe later', 'wishlist',
   ].map((s) => `\\b${s}\\b`).join('|'), 'iu');
 
 export const HEDGE_RE = new RegExp(
   [
     'not sure', 'don\'?t think', 'i think', 'i guess', 'maybe', 'perhaps', 'probably', 'might', 'shayad',
-    'pata nahi', 'ho sake to', 'if possible', 'if it\'?s possible', 'if feasible', 'agar possible', 'not certain',
+    'pata (?:nahi|nhi|nahin)', 'ho sake toh?', 'dekhte hain', 'sochenge', 'don\'?t know', 'not (?:really|fully|100%) sure', 'if possible', 'if it\'?s possible', 'if feasible', 'agar possible', 'not certain',
     'unsure', 'i doubt', 'not decided', 'yet to decide', 'tbd',
   ].map((s) => `\\b${s}\\b`).join('|'), 'iu');
 
@@ -84,11 +84,17 @@ export const PAST_RE = new RegExp(
     'last (?:time|year|developer|dev|agency|vendor|designer|freelancer|project|website|site|quote)',
     'previous(?:ly)?', 'used to', 'was charged', 'had charged', 'charged', 'quoted', 'quote[sd]?',
     'another (?:agency|developer|freelancer|vendor|company)', 'other (?:agency|developer|freelancer|vendor|company)',
-    'competitors?', 'my friend', 'they (?:charged|quoted)', 'pehle', 'purane', 'pichle',
+    'competitors?', 'my friend', 'they (?:charged|quoted)', 'purane', 'pichle',
+    'ex[- ](?:developer|dev|agency|vendor|designer|freelancer)', '(?:old|earlier) (?:developer|dev|agency|vendor|designer|freelancer)',
+    // Hinglish: "pehle wale developer ne", "mere bhai ne", "agency ne bola tha", "usne 50k manga"
+    '(?<!sabse )pehle(?! (?:design|phase|page|version|logo|website|app|android|ios)\\b)',
+    '(?:agency|developer|dev|vendor|designer|freelancer|company)(?: wal[ei])? ne',
+    'mere (?:\\w+ )?(?:bhai|dost|friend|cousin|chacha|papa) ne', '(?:us|un|unho)ne',
   ].map((s) => `\\b${s}\\b`).join('|'), 'iu');
 
 // A correction cue marks a later statement that replaces an earlier one.
-export const CORRECTION_RE = /\b(?:actually|instead|rather|on second thought|make it|change (?:it )?to|now it'?s|updated?|stretch to|can go (?:up )?to|can stretch)\b/iu;
+// "make it" only counts before a new value ("make it 30k"); "make it modern" replaces nothing.
+export const CORRECTION_RE = /\b(?:actually|instead|rather|on second thought|scratch that|make (?:it|that) (?=₹|\$|rs|\d|(?:one|two|three|four|five|six|seven|eight|nine|ten)\b)|change (?:it |that )?to|now it'?s|update(?=\s*[:–-])|updated (?=budget|deadline|date|price|count)|correction(?=\s*[:–-])|stretch to|can go (?:up )?to|can stretch)/iu;
 
 const COUNT = '(?:\\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|ek|do|teen|char|paanch|das)';
 const DAYNAME = '(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)';
