@@ -1,7 +1,7 @@
-import data from './decisions.json';
-import type { DecisionDef, ProjectType } from '../types';
+import type { DecisionDef, ProjectType } from '../types.js';
+import { DECISIONS } from './decisions.js';
 
-export const DECISIONS = data as unknown as DecisionDef[];
+export { DECISIONS };
 
 export function decisionsFor(type: ProjectType): DecisionDef[] {
   return DECISIONS.filter((d) => d.appliesTo.includes(type));
