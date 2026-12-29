@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseMoney } from '../src/core/values';
+import { parseMoney, parseNumber } from '../src/core/values';
 
 describe('parseMoney: single amounts', () => {
   it.each<[string, number, string]>([
@@ -54,4 +54,23 @@ describe('parseMoney: picks the money, not the other numbers', () => {
   ])('returns null for "%s"', (text) => {
     expect(parseMoney(text)).toBeNull();
   });
+});
+
+describe('parseNumber', () => {
+  it.each<[string, number]>([
+    ['5-page', 5], ['five pages', 5], ['twenty five products', 25], ['ninety-nine items', 99],
+    ['ek', 1], ['do', 2], ['teen pages', 3], ['do pages chahiye', 2], ['das products', 10],
+    ['a dozen', 12], ['half a dozen photos', 6], ['two dozen photos', 24],
+    ['1,000 products', 1000], ['5k users', 5000], ['two hundred products', 200],
+    ['five pages and 3 rounds of changes', 5],
+  ])('%s', (text, n) => {
+    expect(parseNumber(text)).toBe(n);
+  });
+  it('reads five, not the English "do", in "I can do five pages"', () => {
+    expect(parseNumber('I can do five pages')).toBe(5);
+  });
+  it.each(['a few pages', 'a couple of pages', '24/7 support', 'a 3D logo', 'do it properly', 'no one has replied', 'an app for teen users', 'by the 15th'])(
+    'returns null for "%s"', (text) => {
+      expect(parseNumber(text)).toBeNull();
+    });
 });

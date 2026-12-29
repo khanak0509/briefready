@@ -104,11 +104,21 @@ function isBareAmount(s: string, x: Amount): boolean {
   return !(/^20\d\d$/.test(String(x.base)) && new RegExp(`(?:${MON}[\\s,'’]*|\\d[/.-])$`).test(s.slice(0, x.start)));
 }
 
+// Things that look like a count but are not: "24/7", "3D", "15th", "no one", "teen users"
+const NOT_A_COUNT = /\b24\s*[x/]\s*7\b|\b[23]d\b|\b\d+(?:st|nd|rd|th)\b|\b(?:no|any|every|some|this|that|which|each|the|good|new)[\s-]+one\b|\bone of\b|\bteen(?=[\s-]+(?:users?|girls?|boys?|audience|age|customers?))/g;
+const COUNT_RE = new RegExp(
+  `(?<![a-z\\d.,])(${DIGITS})(?:\\s*(k\\b|dozen|${LONG_MULT}))?|\\b(${WORD_NUM}|an?(?=\\s+(?:dozen|hundred|thousand)))\\b(?:[\\s-]+(dozen|${LONG_MULT})\\b)?`, 'g');
+
+/** First count in the text. Vague words ("a few", "a couple") are not numbers, so they give null. */
 export function parseNumber(raw: string): number | null {
-  const s = raw.toLowerCase();
-  const d = s.match(/\d+(?:\.\d+)?/);
-  if (d) return parseFloat(d[0]);
-  for (const w of s.split(/[^a-z]+/)) if (w in WORDS) return WORDS[w];
+  const s = raw.toLowerCase().replace(NOT_A_COUNT, (m) => ' '.repeat(m.length));
+  for (const m of s.matchAll(COUNT_RE)) {
+    // "do" alone or before a noun is Hindi two; "do it", "do not", "do you" is English
+    if (m[3] === 'do' && !/^\s*$|^[\s-]+(?:pages?|screens?|sections?|rounds?|revisions?|designs?|logos?|baar|din|hafte|mahine|log)\b/.test(s.slice(m.index + 2)) && !m[4]) continue;
+    const base = m[1] ? parseFloat(m[1].replace(/,/g, '')) : /^an?$/.test(m[3]) ? 1 : wordValue(m[3]);
+    const unit = m[2] ?? m[4];
+    return base * (unit === 'dozen' ? 12 : MULT[unit] ?? 1);
+  }
   return null;
 }
 
