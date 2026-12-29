@@ -99,7 +99,7 @@ export default function App() {
       return;
     }
     setPhase('rules');
-    setBanner({ kind: 'busy', msg: `Rule-based results are shown now. The model is refining them…${over}` });
+    setBanner({ kind: 'busy', msg: `Reading your request and checking every quote…${over}` });
     const timer = setTimeout(() => ctl.abort(), 22000);
     try {
       const reply = await fetchProposal(maskNoise(t).masked, ctl.signal);
@@ -241,7 +241,7 @@ export default function App() {
                 </div>
               )}
 
-              <div className="grid xl:grid-cols-[minmax(0,1fr)_340px] gap-x-6 gap-y-5">
+              <div className="grid grid-cols-[minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_340px] gap-x-6 gap-y-5">
                 {/* ---------------- the request, as a document */}
                 <Card id="request" className="xl:col-start-1 overflow-hidden scroll-mt-16">
                   <div className="flex items-center gap-3 px-4 h-14 border-b border-line-subtle">
@@ -251,7 +251,7 @@ export default function App() {
                       <div className="text-[12.5px] text-ink-3 truncate">{sample ? sample.hint : 'The client\'s message, with the proof underlined'}</div>
                     </div>
                     <div className="ml-auto flex items-center gap-2">
-                      <label className="hidden sm:flex items-center gap-1.5 text-[12.5px] text-ink-3">
+                      <label className={cn('hidden sm:flex items-center gap-1.5 text-[12.5px] text-ink-3', fresh && 'sm:hidden')}>
                         Type
                         <select aria-label="Project type" value={typeSel} onChange={(e) => changeType(e.target.value as ProjectType | 'auto')}
                           className="h-7 rounded-md border border-line bg-canvas px-1.5 text-[13px] text-ink">
@@ -290,7 +290,7 @@ export default function App() {
                     </div>
                   ) : (
                     <>
-                      <div className="p-5"><Original result={result} original={analysedText} active={active} onPick={onPickOriginal} /></div>
+                      <div className="p-5"><Original result={result} original={analysedText} active={active} onPick={onPickOriginal} plain={loading} /></div>
                       <div className="flex items-center gap-4 px-5 py-2.5 border-t border-line-subtle bg-surface text-[12.5px] text-ink-3 flex-wrap">
                         <span className="inline-flex items-center gap-1.5"><span className="inline-block w-4 h-[3px] rounded bg-green-line" />confirmed</span>
                         <span className="inline-flex items-center gap-1.5"><span className="inline-block w-4 h-[3px] rounded bg-yellow-line" />unclear</span>
