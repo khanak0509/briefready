@@ -222,9 +222,9 @@ export default function App() {
               {hero && sample && (
                 <div className="relative overflow-hidden rounded-2xl border border-line px-6 md:px-9 py-7 bg-[linear-gradient(180deg,#ffffff_0%,#f6f5ff_100%)]">
                   <button onClick={() => setHero(false)} aria-label="Dismiss" className="absolute right-3 top-3 grid place-items-center size-7 rounded-md text-ink-4 hover:bg-surface-2"><X size={15} /></button>
-                  <h1 className="text-[30px] md:text-[40px] leading-[1.04] font-semibold tracking-[-0.03em] max-w-[680px]">
+                  <h2 className="text-[30px] md:text-[40px] leading-[1.04] font-semibold tracking-[-0.03em] max-w-[680px]">
                     Vague request in, <span className="text-ink-3">clear brief out.</span>
-                  </h1>
+                  </h2>
                   <p className="mt-2.5 text-[15px] md:text-[16px] text-ink-3 max-w-[600px]">
                     BriefReady quotes the client's own words as proof for every line, and says “To be confirmed” for everything else. The AI only proposes; code checks every quote.
                   </p>
@@ -424,7 +424,7 @@ export default function App() {
                           {questions.length > 0 && (
                             <div className="border-t border-line bg-surface p-4">
                               <div className="text-[12px] font-medium uppercase tracking-[0.04em] text-ink-3 mb-2">Message preview · {chosen.length} questions</div>
-                              <pre className="msg whitespace-pre-wrap font-sans text-[14px] leading-[21px] rounded-xl rounded-tl-sm border border-green-line bg-green-bg px-4 py-3 max-w-[560px] max-h-[320px] overflow-auto">{wa}</pre>
+                              <pre tabIndex={0} aria-label="Message preview" className="msg whitespace-pre-wrap font-sans text-[14px] leading-[21px] rounded-xl rounded-tl-sm border border-green-line bg-green-bg px-4 py-3 max-w-[560px] max-h-[320px] overflow-auto">{wa}</pre>
                               <div className="mt-3 flex gap-2 flex-wrap">
                                 <Button variant="primary" icon={<MessageSquareText size={14} />} onClick={() => void copy('WhatsApp message', wa)}>Copy for WhatsApp</Button>
                                 <Button icon={<Mail size={14} />} onClick={() => void copy('Email', em)}>Copy as email</Button>

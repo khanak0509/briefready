@@ -114,6 +114,7 @@ export function Page({ crumbs, actions, children }: { crumbs: { label: string }[
         </nav>
         <div className="ml-auto flex items-center gap-2">{actions}</div>
       </header>
+      <h1 className="sr-only">BriefReady: turn vague client requests into evidence-linked briefs</h1>
       <main className="flex-1 min-h-0 pb-16 md:pb-0 overflow-y-auto overflow-x-hidden scrollbar-thin">{children}</main>
     </div>
   );
