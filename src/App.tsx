@@ -1,7 +1,7 @@
 import {
   CheckCircle2, ClipboardCopy, Download, FileText, HelpCircle, Mail, MessageSquareText, PencilLine, Play, ShieldCheck, Sparkles, Trash2, TriangleAlert, X,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Toaster, toast } from 'sonner';
 import { API_MESSAGES, ApiError, fetchProposal } from './api';
 import { copyText, download } from './clipboard';
@@ -14,9 +14,12 @@ import { analyze } from './core/verify';
 import { SAMPLES } from './samples';
 import { Button, Card, Chip, Drawer, Kbd, SectionTitle, Textarea, Bar, Avatar, Empty, cn } from './ui/kit';
 import Original from './ui/Original';
-import { CommandPalette, type PaletteAction } from './ui/Palette';
+import type { PaletteAction } from './ui/Palette';
 import { MOBILE_ICONS, MobileNav, Page, Sidebar } from './ui/Shell';
 import { Brief, Checklist, Proof, Questions, Review } from './ui/Sections';
+
+// the command palette (and its library) is only downloaded when someone opens it
+const CommandPalette = lazy(() => import('./ui/Palette'));
 
 const MAX = 6000;
 const TYPE_LABEL: Record<ProjectType, string> = { website: 'Website', app: 'App', other: 'Other' };
@@ -126,6 +129,12 @@ export default function App() {
   const showResultOnPhone = () => {
     if (window.matchMedia?.('(max-width: 767px)').matches) setTimeout(() => document.getElementById('review')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
   };
+
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPaletteOpen((o) => !o); } };
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  }, []);
 
   const loadSample = (id: string) => {
     const s = SAMPLES.find((x) => x.id === id)!;
@@ -449,7 +458,7 @@ export default function App() {
         { label: 'Request', icon: MOBILE_ICONS.request, to: 'request' }, { label: 'Review', icon: MOBILE_ICONS.review, to: 'review' },
         { label: 'Brief', icon: MOBILE_ICONS.brief, to: 'brief' }, { label: 'Questions', icon: MOBILE_ICONS.questions, to: 'questions' },
       ]} />
-      <CommandPalette open={paletteOpen} setOpen={setPaletteOpen} actions={palette} />
+      {paletteOpen && <Suspense fallback={null}><CommandPalette setOpen={setPaletteOpen} actions={palette} /></Suspense>}
       <Toaster position="bottom-right" toastOptions={{ className: '!rounded-xl !border-line !shadow-[var(--shadow-pop)] !text-[13.5px]' }} />
 
       <Drawer open={proofOpen} onClose={() => setProofOpen(false)} label="How was this checked?" width={600}>

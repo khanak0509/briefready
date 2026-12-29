@@ -1,6 +1,5 @@
 // Component kit, ported from the Overlap UI kit (Next.js) to this Vite app. Same tokens, radii and tones.
 import { clsx, type ClassValue } from 'clsx';
-import { AnimatePresence, motion } from 'motion/react';
 import { X } from 'lucide-react';
 import { forwardRef, useEffect, useLayoutEffect, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import { twMerge } from 'tailwind-merge';
@@ -143,7 +142,7 @@ export function Stat({ label, value, sub, tone }: { label: string; value: ReactN
 export function Bar({ value, className }: { value: number; className?: string }) {
   return (
     <div className="h-1.5 w-full rounded-full bg-surface-2 overflow-hidden">
-      <motion.div className={cn('h-full rounded-full bg-ink', className)} initial={{ width: 0 }} animate={{ width: `${Math.round(value * 100)}%` }} transition={{ duration: 0.5, ease: [0.2, 0, 0, 1] }} />
+      <div className={cn('h-full rounded-full bg-ink transition-[width] duration-500 ease-[cubic-bezier(0.2,0,0,1)]', className)} style={{ width: `${Math.round(value * 100)}%` }} />
     </div>
   );
 }
@@ -155,38 +154,19 @@ export function Drawer({ open, onClose, children, width = 560, label }: { open: 
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
+  if (!open) return null;
   return (
-    <AnimatePresence>
-      {open && (
-        <>
-          <motion.div className="fixed inset-0 z-40 bg-[#101828]/10" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
-          <motion.aside
-            role="dialog" aria-label={label}
-            className="fixed right-0 top-0 bottom-0 z-50 bg-canvas border-l border-line shadow-[var(--shadow-drawer)] flex flex-col w-full"
-            style={{ maxWidth: width }}
-            initial={{ x: 40, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 40, opacity: 0 }}
-            transition={{ duration: 0.2, ease: [0.2, 0, 0, 1] }}
-          >
-            <button onClick={onClose} aria-label="Close" className="absolute right-3 top-3 z-10 grid place-items-center size-7 rounded-md text-ink-3 hover:bg-surface-2"><X size={16} /></button>
-            {children}
-          </motion.aside>
-        </>
-      )}
-    </AnimatePresence>
-  );
-}
-
-export function Tabs<T extends string>({ value, onChange, items }: { value: T; onChange: (v: T) => void; items: { value: T; label: ReactNode }[] }) {
-  return (
-    <div className="flex items-center gap-1 border-b border-line-subtle px-5">
-      {items.map((it) => (
-        <button key={it.value} onClick={() => onChange(it.value)}
-          className={cn('relative h-9 px-2 text-[13px] font-medium transition-colors', value === it.value ? 'text-ink' : 'text-ink-3 hover:text-ink-2')}>
-          {it.label}
-          {value === it.value && <motion.span layoutId="tab-underline" className="absolute left-1 right-1 -bottom-px h-[2px] rounded-full bg-ink" />}
-        </button>
-      ))}
-    </div>
+    <>
+      <div className="fixed inset-0 z-40 bg-[#101828]/10 animate-fade-in" onClick={onClose} />
+      <aside
+        role="dialog" aria-label={label}
+        className="fixed right-0 top-0 bottom-0 z-50 bg-canvas border-l border-line shadow-[var(--shadow-drawer)] flex flex-col w-full animate-slide-in"
+        style={{ maxWidth: width }}
+      >
+        <button onClick={onClose} aria-label="Close" className="absolute right-3 top-3 z-10 grid place-items-center size-7 rounded-md text-ink-3 hover:bg-surface-2"><X size={16} /></button>
+        {children}
+      </aside>
+    </>
   );
 }
 
