@@ -20,7 +20,12 @@ export const TEAM = {
 export default function TeamDialog({ modal, onClose }: { modal: boolean; onClose: () => void }) {
   const btn = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      // the corner card is only a credit: Escape belongs to whatever the visitor opened on purpose
+      if (!modal && document.querySelector('[role=dialog]:not([data-team-card]), [cmdk-root]')) return;
+      onClose();
+    };
     window.addEventListener('keydown', onKey);
     if (modal) btn.current?.focus();
     // the corner card is only a credit: it leaves by itself
@@ -60,7 +65,7 @@ export default function TeamDialog({ modal, onClose }: { modal: boolean; onClose
       </div>
     </div>
   ) : (
-    <div role="dialog" aria-modal="false" aria-labelledby="team-title"
+    <div role="dialog" aria-modal="false" data-team-card aria-labelledby="team-title"
       className="pointer-events-auto w-full max-w-[380px] rounded-2xl border border-line bg-canvas shadow-[var(--shadow-pop)] animate-pop-in overflow-hidden">
       {header}
       <div className="flex flex-wrap gap-1.5 px-4 py-3">
