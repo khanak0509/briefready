@@ -191,6 +191,18 @@ describe('team credit', () => {
     expect(screen.queryByRole('dialog', { name: /team kuchnhipta/i })).toBeNull();
     vi.useRealTimers();
   });
+  it('Escape closes an open drawer first and leaves the corner card alone', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: vi.fn(), removeItem: vi.fn(), clear: vi.fn() });
+    render(<App />);
+    await act(async () => { await vi.advanceTimersByTimeAsync(1300); });
+    fireEvent.click(screen.getAllByRole('button', { name: /how was this checked/i })[0]);
+    expect(screen.getByRole('dialog', { name: /how was this checked/i })).toBeTruthy();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: /how was this checked/i })).toBeNull();
+    expect(screen.getByRole('dialog', { name: /team kuchnhipta/i })).toBeTruthy();
+    vi.useRealTimers();
+  });
   it('does not interrupt someone who has already started using the app', async () => {
     vi.useFakeTimers();
     vi.stubGlobal('localStorage', { getItem: () => null, setItem: vi.fn(), removeItem: vi.fn(), clear: vi.fn() });
