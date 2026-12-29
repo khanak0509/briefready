@@ -1,6 +1,8 @@
-// Component kit, ported from the Overlap UI kit (Next.js) to this Vite app. Same tokens, radii and tones.
+// Component kit, ported from the team leader's Overlap UI kit (Next.js) to this Vite app: same radii and tones, no code
+// shared with that project (README: Disclosure). Colours come from the @theme tokens in index.css, where the text
+// greys were darkened for contrast. Everything here is presentational; app state lives in App.tsx. The motion library
+// from the original kit was dropped for plain CSS animations (commit 658c411), so nothing here needs JS to animate.
 import { clsx, type ClassValue } from 'clsx';
-import { AnimatePresence, motion } from 'motion/react';
 import { X } from 'lucide-react';
 import { forwardRef, useEffect, useLayoutEffect, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import { twMerge } from 'tailwind-merge';
@@ -40,6 +42,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   );
 });
 
+// Each tone is text / background / border from index.css. Text colours are the dark ones so a Chip passes 4.5:1 on
+// its own background; the accent text is a hand-picked darker orange for the same reason (5.0:1 on accent-soft).
 const TONES = {
   neutral: 'bg-surface-2 text-ink-2 border-line',
   green: 'bg-green-bg text-green border-green-line',
@@ -114,7 +118,8 @@ export function Empty({ icon, title, body, action }: { icon?: ReactNode; title: 
   );
 }
 
-// darker than the original kit so the white initials meet 4.5:1 contrast
+// Darker than the original kit's avatar colours so the white initials meet 4.5:1 (commit 21c8633).
+// The colour is picked from the name, so the same person gets the same colour on every screen.
 const AVATAR_TONES = ['#c2410c', '#6d28d9', '#0369a1', '#047857', '#b91c1c', '#a16207', '#be185d', '#4338ca'];
 export function Avatar({ name, size = 20, square = false }: { name: string; size?: number; square?: boolean }) {
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('');
@@ -143,11 +148,17 @@ export function Stat({ label, value, sub, tone }: { label: string; value: ReactN
 export function Bar({ value, className }: { value: number; className?: string }) {
   return (
     <div className="h-1.5 w-full rounded-full bg-surface-2 overflow-hidden">
-      <motion.div className={cn('h-full rounded-full bg-ink', className)} initial={{ width: 0 }} animate={{ width: `${Math.round(value * 100)}%` }} transition={{ duration: 0.5, ease: [0.2, 0, 0, 1] }} />
+      <div className={cn('h-full rounded-full bg-ink transition-[width] duration-500 ease-[cubic-bezier(0.2,0,0,1)]', className)} style={{ width: `${Math.round(value * 100)}%` }} />
     </div>
   );
 }
 
+/**
+ * Right-hand panel for Proof and How it works. Closes on Escape, on the scrim, and on the X. There is no focus trap, a
+ * known limit. Escape is a window listener, so the corner team card (Team.tsx) checks for an open [role=dialog] before
+ * it reacts to the same keypress: the drawer closes first (tests/ui.test.tsx, 'Escape closes an open drawer first').
+ * z-40 scrim and z-50 panel sit under the command palette (z-60) and the team modal (z-70).
+ */
 export function Drawer({ open, onClose, children, width = 560, label }: { open: boolean; onClose: () => void; children: ReactNode; width?: number; label: string }) {
   useEffect(() => {
     if (!open) return;
@@ -155,49 +166,35 @@ export function Drawer({ open, onClose, children, width = 560, label }: { open: 
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
+  if (!open) return null;
   return (
-    <AnimatePresence>
-      {open && (
-        <>
-          <motion.div className="fixed inset-0 z-40 bg-[#101828]/10" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
-          <motion.aside
-            role="dialog" aria-label={label}
-            className="fixed right-0 top-0 bottom-0 z-50 bg-canvas border-l border-line shadow-[var(--shadow-drawer)] flex flex-col w-full"
-            style={{ maxWidth: width }}
-            initial={{ x: 40, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 40, opacity: 0 }}
-            transition={{ duration: 0.2, ease: [0.2, 0, 0, 1] }}
-          >
-            <button onClick={onClose} aria-label="Close" className="absolute right-3 top-3 z-10 grid place-items-center size-7 rounded-md text-ink-3 hover:bg-surface-2"><X size={16} /></button>
-            {children}
-          </motion.aside>
-        </>
-      )}
-    </AnimatePresence>
+    <>
+      <div className="fixed inset-0 z-40 bg-[#101828]/10 animate-fade-in" onClick={onClose} />
+      <aside
+        role="dialog" aria-label={label}
+        className="fixed right-0 top-0 bottom-0 z-50 bg-canvas border-l border-line shadow-[var(--shadow-drawer)] flex flex-col w-full animate-slide-in"
+        style={{ maxWidth: width }}
+      >
+        <button onClick={onClose} aria-label="Close" className="absolute right-3 top-3 z-10 grid place-items-center size-7 rounded-md text-ink-3 hover:bg-surface-2"><X size={16} /></button>
+        {children}
+      </aside>
+    </>
   );
 }
 
-export function Tabs<T extends string>({ value, onChange, items }: { value: T; onChange: (v: T) => void; items: { value: T; label: ReactNode }[] }) {
-  return (
-    <div className="flex items-center gap-1 border-b border-line-subtle px-5">
-      {items.map((it) => (
-        <button key={it.value} onClick={() => onChange(it.value)}
-          className={cn('relative h-9 px-2 text-[13px] font-medium transition-colors', value === it.value ? 'text-ink' : 'text-ink-3 hover:text-ink-2')}>
-          {it.label}
-          {value === it.value && <motion.span layoutId="tab-underline" className="absolute left-1 right-1 -bottom-px h-[2px] rounded-full bg-ink" />}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-/** A text field that grows to fit its content, so long values are never cut off. Enter does not add a new line. */
+/**
+ * The brief's editable value. A textarea, not an input, so a long line ("Pages: Home, Menu, About, ...") wraps and
+ * is never cut off; it grows to its content. Enter commits (blurs) instead of adding a line: a brief line is one
+ * value. The parent must keep this element mounted while you type: if the row is rebuilt, focus is lost after the
+ * first letter (tester 1, see Brief in Sections.tsx).
+ */
 export function AutoText({ value, onChange, className, ...rest }: Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'onChange' | 'value'> & { value: string; onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => void }) {
   const ref = useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    el.style.height = '0px';
-    el.style.height = `${el.scrollHeight + 2}px`;
+    el.style.height = '0px'; // collapse first, otherwise scrollHeight never shrinks when text is deleted
+    el.style.height = `${el.scrollHeight + 2}px`; // +2 = the 1px top and bottom border (box-sizing is border-box)
   }, [value]);
   return (
     <textarea
