@@ -122,3 +122,20 @@ describe('injection and non-requests', () => {
     expect(r.points).toHaveLength(0);
   });
 });
+
+describe('approximate numbers are never Confirmed', () => {
+  it('"about 6 pages" and "around 50k" are Unclear no matter what the model says', () => {
+    const t = 'We need about 6 pages. Our budget is around 50k.';
+    const r = analyze(t, proposal('website', [
+      item('a', 'scope', 'confirmed', 'page_count', ['about 6 pages'], { value: ['number', '6 pages'] }),
+      item('b', 'budget', 'confirmed', 'budget', ['budget is around 50k'], { value: ['money', '50k'] }),
+    ]));
+    expect(dec(r, 'page_count').status).toBe('unclear');
+    expect(dec(r, 'budget').status).toBe('unclear');
+    expect(r.points.find((p) => p.decisionId === 'budget')!.reasons.join(' ')).toMatch(/approximate/);
+  });
+  it('an exact number stays Confirmed', () => {
+    const r = analyze('We need 6 pages.', proposal('website', [item('a', 'scope', 'confirmed', 'page_count', ['6 pages'], { value: ['number', '6 pages'] })]));
+    expect(dec(r, 'page_count').status).toBe('confirmed');
+  });
+});

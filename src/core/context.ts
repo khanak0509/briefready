@@ -1,6 +1,6 @@
 import { clauseAt } from './clauses';
 import {
-  CORRECTION_RE, HEDGE_RE, LIMIT_RE, NEG_IGNORE_RE, NEG_POST_RE, NEG_PRE_RE, PAST_RE, SOFT_RE, VAGUE,
+  APPROX_RE, CORRECTION_RE, HEDGE_RE, LIMIT_RE, NEG_IGNORE_RE, NEG_POST_RE, NEG_PRE_RE, PAST_RE, SOFT_RE, VAGUE,
   type VagueEntry,
 } from './lexicon';
 import type { Range } from './types';
@@ -12,6 +12,7 @@ export interface Ctx {
   soft: string | null;
   past: string | null;
   correction: boolean;
+  approx: string | null;
   vague: VagueEntry[];
   negStart: number | null; // absolute index where the negation cue begins (so the quote can include it)
 }
@@ -43,6 +44,8 @@ export function analyzeContext(source: string, segs: Range[], ranges: Range[]): 
   const softM = near.match(SOFT_RE);
   const pastM = pre.match(PAST_RE); // only cues BEFORE the quote: "my last developer charged ₹40,000"
   const correction = CORRECTION_RE.test(pre + ' ' + inside);
+  const approxM = (lastWords(pre, 3) + ' ' + firstWords(inside, 6)).match(APPROX_RE) ?? firstWords(post, 2).match(/^\W*(?:or so|ke aas[- ]paas|lagbhag)/iu);
+  const approx = approxM ? approxM[0].trim() : null;
   const vague = VAGUE.filter((e) => e.re.test(inside));
   let negStart: number | null = null;
   if (negated) {
@@ -56,6 +59,6 @@ export function analyzeContext(source: string, segs: Range[], ranges: Range[]): 
     negated, hedged, limit,
     soft: softM ? softM[0] : null,
     past: pastM ? pastM[0] : null,
-    correction, vague, negStart,
+    correction, approx, vague, negStart,
   };
 }

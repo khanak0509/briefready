@@ -110,6 +110,8 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
   if (ctx.hedged && status === 'confirmed' && !ctx.negated) { status = 'unclear'; reasons.push('hedged wording'); }
   if (ctx.soft && status === 'confirmed') { status = 'unclear'; reasons.push(`optional wording: “${ctx.soft}”`); }
 
+  if (ctx.approx && hasNumeric && status === 'confirmed') { status = 'unclear'; reasons.push(`approximate number: “${ctx.approx}”`); }
+
   for (const e of ctx.vague) {
     if (e.decisionId === null || e.decisionId === decisionId) {
       status = 'unclear';
