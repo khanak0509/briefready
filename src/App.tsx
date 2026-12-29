@@ -177,6 +177,9 @@ export default function App() {
     : result.mode === 'full' ? { tone: 'green' as const, title: 'Model + rules', body: 'Quotes checked in your browser.' }
     : { tone: 'yellow' as const, title: 'Rules only', body: phase === 'rules' ? 'Model is refining…' : 'No model result for this text.' };
   const blocked = ready.blockers.length > 0;
+  const loading = phase === 'rules' && !keepLocal;
+  const fresh = !analysedText.trim();
+  const nothing = fresh || empty;
 
   const palette: PaletteAction[] = [
     { id: 'run', group: 'Actions', label: 'Analyse the request', icon: <Play size={15} />, hint: '⌘↵', run: () => void run() },
@@ -205,8 +208,8 @@ export default function App() {
             crumbs={[{ label: 'Workspace' }, { label: title }]}
             actions={
               <>
-                <Button size="sm" className="hidden sm:inline-flex" icon={<ClipboardCopy size={14} />} onClick={() => void copy('Brief', md)}>Copy brief</Button>
-                <Button size="sm" variant="primary" icon={<MessageSquareText size={14} />} onClick={() => void copy('WhatsApp message', wa)}>Copy questions</Button>
+                <Button size="sm" className="hidden sm:inline-flex" disabled={nothing || loading} icon={<ClipboardCopy size={14} />} onClick={() => void copy('Brief', md)}>Copy brief</Button>
+                <Button size="sm" variant="primary" disabled={nothing || loading} icon={<MessageSquareText size={14} />} onClick={() => void copy('WhatsApp message', wa)}>Copy questions</Button>
               </>
             }
           >
@@ -300,6 +303,25 @@ export default function App() {
 
                 {/* ---------------- right rail: checks */}
                 <aside className="xl:col-start-2 xl:row-start-1 xl:row-span-4 xl:sticky xl:top-4 self-start space-y-4" aria-label="Checks">
+                  {fresh ? (
+                    <Card className="p-4 space-y-3">
+                      <SectionTitle>How to start</SectionTitle>
+                      <ol className="space-y-2.5 text-[13.5px]">
+                        {[['Paste', 'a client message on the left.'], ['Review', 'what is confirmed, unclear or missing.'], ['Send', 'the questions and keep the brief.']].map(([h, t], i) => (
+                          <li key={h} className="flex gap-2.5"><span className="grid place-items-center size-5 shrink-0 rounded-full border border-line bg-surface text-[11px] font-medium tabular-nums">{i + 1}</span><span><b>{h}</b> {t}</span></li>
+                        ))}
+                      </ol>
+                      <p className="text-[12.5px] text-ink-3">Every point shows the client's exact words as proof. Anything not said stays “To be confirmed”.</p>
+                    </Card>
+                  ) : loading ? (
+                    <Card className="p-4 space-y-3" aria-busy="true" aria-label="Reading your request">
+                      <div className="skeleton h-14 rounded-lg" />
+                      <div className="skeleton h-2" />
+                      <div className="space-y-2.5 pt-1">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton h-4" style={{ width: `${90 - i * 12}%` }} />)}</div>
+                      <p className="text-[12.5px] text-ink-3">Reading the request and checking every quote…</p>
+                    </Card>
+                  ) : (
+                    <>
                   <Card className="p-3 space-y-3">
                     <div className={cn('flex items-start gap-2.5 rounded-lg border px-3 py-2.5', blocked ? 'bg-yellow-bg border-yellow-line text-yellow' : 'bg-green-bg border-green-line text-green')}>
                       {blocked ? <TriangleAlert size={18} className="mt-0.5 shrink-0" /> : <CheckCircle2 size={18} className="mt-0.5 shrink-0" />}
@@ -339,14 +361,39 @@ export default function App() {
                     <Button variant="ghost" className="w-full" icon={<Download size={14} />} onClick={() => download('project-brief.md', md)}>Download .md</Button>
                     <p className="text-[12px] text-ink-4">{chosen.length} question{chosen.length === 1 ? '' : 's'} selected. Nothing is sent automatically.</p>
                   </Card>
+                    </>
+                  )}
                 </aside>
 
                 {/* ---------------- sections */}
                 <div className="xl:col-start-1 space-y-6">
-                  {empty ? (
-                    <Card><Empty icon={<FileText size={18} />} title="Nothing to review yet"
-                      body="That text has no project details I can find. Try a sample from the sidebar, or paste a real client message."
-                      action={<Button variant="primary" onClick={newRequest}>Paste a request</Button>} /></Card>
+                  {loading ? (
+                    <div className="space-y-6" aria-busy="true" aria-label="Reading your request">
+                      <section id="review" className="scroll-mt-16">
+                        <SectionTitle>Review</SectionTitle>
+                        <Card className="p-4 space-y-4">
+                          {[0, 1, 2, 3].map((i) => (
+                            <div key={i} className="space-y-2"><div className="skeleton h-4 w-40" /><div className="skeleton h-6" style={{ width: `${85 - i * 10}%` }} /></div>
+                          ))}
+                          <p className="text-[12.5px] text-ink-3">The model is reading your request. Every quote it finds is checked against your text before it is shown.</p>
+                        </Card>
+                      </section>
+                    </div>
+                  ) : fresh ? (
+                    <section aria-label="Samples">
+                      <SectionTitle>Not sure what to paste? Start from a sample</SectionTitle>
+                      <div className="grid sm:grid-cols-2 gap-3">
+                        {SAMPLES.map((x) => (
+                          <button key={x.id} onClick={() => loadSample(x.id)} className="text-left rounded-xl border border-line bg-canvas p-3 hover:bg-surface hover:border-[#d5d9df] transition-colors shadow-xs">
+                            <div className="flex items-center gap-2.5"><Avatar name={x.name} size={28} square /><div className="min-w-0"><div className="font-medium truncate">{x.name}</div><div className="text-[12.5px] text-ink-3 truncate">{x.hint}</div></div></div>
+                          </button>
+                        ))}
+                      </div>
+                    </section>
+                  ) : empty ? (
+                    <Card><Empty icon={<FileText size={18} />} title="No project details found"
+                      body="That text does not look like a project request. Try a sample from the sidebar, or paste a real client message."
+                      action={<Button variant="primary" onClick={() => setEditing(true)}>Edit the text</Button>} /></Card>
                   ) : (
                     <>
                       <section id="review" className="scroll-mt-16">
