@@ -1,4 +1,4 @@
-import { decisionsFor } from './checklist';
+import { decisionById, decisionsFor } from './checklist';
 import { clauseAt, segments } from './clauses';
 import { analyzeContext } from './context';
 import { anyOverlap, matchSpans, overlaps } from './match';
@@ -136,7 +136,12 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
     }
   }
 
-  if (item.label === 'unclear' && !reasons.length) reasons.push('the wording is not specific enough to settle this');
+  if (item.label === 'unclear' && !reasons.length) {
+    const need = decisionById(decisionId)?.requires;
+    reasons.push(need === 'date' ? 'no exact date given' : need === 'money' ? 'no exact amount given'
+      : need === 'number' ? 'no exact number given' : need === 'list' ? 'the full list was not given'
+      : 'not specific enough to settle this');
+  }
   if (status === 'unclear' && outcome === 'passed') {
     outcome = item.label === 'confirmed' ? 'moved' : 'passed';
     outcomeReason = reasons.join('; ');
@@ -214,7 +219,17 @@ function cueHit(source: string, cues: string[], minHits: number, blocked: Range[
   }
   if (first && seen.size >= minHits) {
     // widen the cue to its clause so the user sees useful context
-    return { match: first, clause: clauseAt(segments(source), first.start) };
+    return { match: first, clause: snippet(source, clauseAt(segments(source), first.start), first) };
   }
   return undefined;
+}
+
+/** Show a short stretch of the clause around the cue, cut at word boundaries, so the quote stays readable. */
+function snippet(source: string, clause: Range, match: Range): Range {
+  const W = 45;
+  let start = Math.max(clause.start, match.start - W);
+  let end = Math.min(clause.end, match.end + W);
+  if (start > clause.start) { const sp = source.indexOf(' ', start); if (sp !== -1 && sp < match.start) start = sp + 1; }
+  if (end < clause.end) { const sp = source.lastIndexOf(' ', end); if (sp > match.end) end = sp; }
+  return { start, end };
 }
