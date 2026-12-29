@@ -4,7 +4,8 @@
 import { RELATIVE_DATE_RE } from './lexicon';
 
 export interface Money { amount: number; hi?: number; currency: 'INR' | 'USD' | 'unknown' }
-export interface DateVal { day?: number; month?: number; year?: number; relative?: boolean }
+// endDay/endMonth are only set for ranges such as "10-15 Jan"
+export interface DateVal { day?: number; month?: number; year?: number; endDay?: number; endMonth?: number; relative?: boolean }
 
 const MULT: Record<string, number> = {
   k: 1e3, l: 1e5, cr: 1e7, m: 1e6,
@@ -125,19 +126,80 @@ export function parseNumber(raw: string): number | null {
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const MON = '(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
 const monthNo = (s: string) => MONTHS.indexOf(s.slice(0, 3).toLowerCase()) + 1;
-const fullYear = (y?: string) => (y ? (y.length === 2 ? 2000 + parseInt(y, 10) : parseInt(y, 10)) : undefined);
 
+// "fifteenth" -> "15th", so the patterns below only have to know digits
+const ORDINALS: Record<string, number> = {
+  first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10,
+  eleventh: 11, twelfth: 12, thirteenth: 13, fourteenth: 14, fifteenth: 15, sixteenth: 16, seventeenth: 17,
+  eighteenth: 18, nineteenth: 19, twentieth: 20, thirtieth: 30,
+};
+const ORDINAL_RE = new RegExp(`\\b(?:(twenty|thirty)[\\s-]+)?(${alt(ORDINALS)})\\b`, 'g');
+const ordinalsToDigits = (s: string) => s.replace(ORDINAL_RE, (_, tens, o) => `${(tens ? TENS[tens] : 0) + ORDINALS[o]}th`);
+
+const TH = '(?:\\s?(?:st|nd|rd|th))?';
+const DAY = `(\\d{1,2})${TH}`;
+const TO = '\\s*(?:-|–|—|to|and|se)\\s*';
+// 2027 | '27 | 27, but not the 25 of "15 Jan, 25k" or the 30 of "15 Jan 30 products"
+const YEAR = `(?:[\\s,]*(20\\d\\d)\\b|\\s*['’]\\s?(\\d{2})\\b|\\s+(2[4-9]|3\\d)\\b(?!${UNIT}|\\s*(?:k|l|am|pm|:|${LONG_MULT})\\b|[.,:]\\d))?`;
+// "may" is also a verb: "option 1 may be good"
+const MONTH = `${MON}\\b(?!(?<=\\bmay)\\s+(?:be|need|want|also|have|not|require|change|take|like|add|ask)\\b)\\.?`;
+const NOT_COUNT = `(?!${UNIT}|[\\d.,]*(?:k|l)\\b)`;
+
+const DAYS_IN = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+/** Drops impossible dates (31 Feb) instead of returning them. */
+function valid(d: DateVal): DateVal | null {
+  const ok = (day?: number, month?: number) => day === undefined || (day >= 1 && day <= (month ? DAYS_IN[month - 1] ?? 0 : 31));
+  if (d.month !== undefined && (d.month < 1 || d.month > 12)) return null;
+  return ok(d.day, d.month) && ok(d.endDay, d.endMonth ?? d.month) ? d : null;
+}
+const yearOf = (...ys: (string | undefined)[]) => {
+  const y = ys.find(Boolean);
+  return y ? (y.length === 2 ? 2000 + +y : +y) : undefined;
+};
+
+/**
+ * 15/01 and 15-01-2027 are read as dd/mm, the Indian order. 01/25 is therefore not a date for us:
+ * it returns null and is asked about, never silently flipped to mm/dd.
+ */
 export function parseDate(raw: string): DateVal | null {
-  const s = raw.toLowerCase();
-  let m = s.match(new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?\\s*(?:of\\s+)?${MON}\\b[\\s,'’]*(\\d{2,4})?`));
-  if (m) return { day: +m[1], month: monthNo(m[2]), year: fullYear(m[3]) };
-  m = s.match(new RegExp(`\\b${MON}\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b(?:[\\s,'’]+(\\d{2,4}))?`));
-  if (m) return { day: +m[2], month: monthNo(m[1]), year: fullYear(m[3]) };
-  m = s.match(/\b(\d{1,2})[\/.-](\d{1,2})(?:[\/.-](\d{2,4}))?\b/);
-  if (m && +m[1] <= 31 && +m[2] <= 12) return { day: +m[1], month: +m[2], year: fullYear(m[3]) }; // dd/mm
-  m = s.match(new RegExp(`\\b${MON}['’]\\s?(\\d{2,4})\\b`));
-  if (m) return { month: monthNo(m[1]), year: fullYear(m[2]) };
+  const s = ordinalsToDigits(raw.toLowerCase());
+  const find = (re: string) => s.match(new RegExp(re));
+  let m: RegExpMatchArray | null;
+
+  // ranges: "28 Jan - 5 Feb", "10-15 Jan", "Jan 10-15"
+  if ((m = find(`\\b${DAY}\\s*${MONTH}${TO}${DAY}\\s*${MONTH}${YEAR}`)))
+    return valid({ day: +m[1], month: monthNo(m[2]), endDay: +m[3], endMonth: monthNo(m[4]), year: yearOf(m[5], m[6], m[7]) });
+  if ((m = find(`\\b${DAY}${TO}${DAY}\\s*(?:of\\s+)?${MONTH}${YEAR}`)))
+    return valid({ day: +m[1], endDay: +m[2], month: monthNo(m[3]), year: yearOf(m[4], m[5], m[6]) });
+  if ((m = find(`\\b${MONTH}\\s+${DAY}${TO}${DAY}\\b${NOT_COUNT}`)))
+    return valid({ day: +m[2], endDay: +m[3], month: monthNo(m[1]) });
+
+  // "15th of Jan", "15 Jan'27"
+  if ((m = find(`\\b${DAY}\\s*(?:of\\s+)?${MONTH}${YEAR}`)))
+    return valid({ day: +m[1], month: monthNo(m[2]), year: yearOf(m[3], m[4], m[5]) });
+  // "Jan 15th", "January 15, 2027"
+  if ((m = find(`\\b${MONTH}\\s+${DAY}\\b${NOT_COUNT}${YEAR}`)))
+    return valid({ day: +m[2], month: monthNo(m[1]), year: yearOf(m[3], m[4], m[5]) });
+
+  // numeric with a year: 15-01-2027, 15/1/27, 15.01.2027
+  if ((m = find('(?<![\\d./-])(\\d{1,2})([/.-])(\\d{1,2})\\2(20\\d\\d|\\d\\d)(?![\\d/-])')))
+    return valid({ day: +m[1], month: +m[3], year: yearOf(m[4]) });
+  // numeric without a year: 15/01 or 15-01. "4-5 pages", "2.5" and "24/7" are not dates.
+  if ((m = find(`(?<![\\d./-])(?!24/7\\b)(\\d{1,2})(?:/(\\d{1,2})|-(0\\d))(?![\\d/-])${NOT_COUNT}`)))
+    return valid({ day: +m[1], month: +(m[2] ?? m[3]) });
+
+  // month only: "March 2027", "Jan'27", "end of March" (the exact day is not known, so it is left out)
+  if ((m = find(`\\b${MON}(?:[\\s,]+(20\\d\\d)|\\s?['’]\\s?(\\d{2}))\\b`)))
+    return { month: monthNo(m[1]), year: yearOf(m[2], m[3]) };
+  if ((m = find(`(?:\\b(?:in|by|before|until|till|end of|start of|beginning of|middle of|mid|early|late)[\\s-]+|^\\W*)${MONTH}(?=\\W|$)`)))
+    return { month: monthNo(m[1]) };
+
   if (RELATIVE_DATE_RE.test(s)) return { relative: true };
+
+  // day only: "by the 15th", "15 tarikh tak". Not "the 2nd page".
+  if ((m = find('(?:\\b(?:by|before|on|till|until|friday|monday|tuesday|wednesday|thursday|saturday|sunday)\\s+(?:the\\s+)?|^\\W*(?:the\\s+)?)(\\d{1,2})\\s?(?:st|nd|rd|th)\\b(?=\\s*(?:$|[.,;!?)]|tak\\b|please\\b|pls\\b|at\\b|if\\b|or\\b|and\\b|but\\b))'))
+    ?? (m = find('\\b(\\d{1,2})\\s*(?:tarikh|tareekh)\\b')))
+    return valid({ day: +m[1] });
   return null;
 }
 
@@ -156,7 +218,9 @@ export function canonical(type: string, raw: string | null): string | null {
     const d = parseDate(raw);
     if (!d) return null;
     if (d.relative) return 'relative';
-    return `${d.year ?? '*'}-${String(d.month ?? 0).padStart(2, '0')}-${String(d.day ?? 0).padStart(2, '0')}`;
+    const two = (n?: number) => String(n ?? 0).padStart(2, '0');
+    const end = d.endDay ? `..${two(d.endMonth ?? d.month)}-${two(d.endDay)}` : '';
+    return `${d.year ?? '*'}-${two(d.month)}-${two(d.day)}${end}`;
   }
   return raw.trim().toLowerCase();
 }
@@ -172,7 +236,8 @@ export function satisfies(requires: string, quote: string): boolean {
     case 'any': return true;
     case 'number': return parseNumber(quote) !== null;
     case 'money': return parseMoney(quote) !== null;
-    case 'date': { const d = parseDate(quote); return !!d && !d.relative; }
+    // "end of March" and "by the 15th" are readable but not exact, so they do not settle a deadline
+    case 'date': { const d = parseDate(quote); return !!d && !!d.day && !!d.month; }
     case 'list': return /,|\band\b|\/|\bor\b|&|\+|\n|\(/.test(quote) || parseNumber(quote) !== null;
     default: return true;
   }
