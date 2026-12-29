@@ -34,9 +34,10 @@ export function buildBrief(r: AnalysisResult): BriefLine[] {
     const pts = pointsOf(r, d);
     if (d.status === 'confirmed') {
       const confirmed = pts.filter((p) => p.status === 'confirmed');
-      const excluded = confirmed.some((p) => p.polarity === 'excluded');
-      const first = confirmed[0];
-      const text = excluded ? 'Not needed' : first.value?.raw && first.value.type !== 'none' ? first.value.raw : confirmed.map((p) => p.quote).join('; ');
+      const req = confirmed.filter((p) => p.polarity !== 'excluded');
+      const exc = confirmed.filter((p) => p.polarity === 'excluded');
+      const base = req.length === 1 && req[0].value?.raw && req[0].value.type !== 'none' ? req[0].value.raw : req.map((p) => p.quote).join('; ');
+      const text = !req.length ? 'Not needed' : exc.length ? `${base}. Not needed: ${exc.map((p) => q(shorten(p.quote, 60))).join('; ')}` : base;
       lines.push({
         decisionId: d.id, label: def.title, status: 'confirmed', text,
         quote: confirmed.map((p) => p.quote).join('; '), note: null, pointIds: confirmed.map((p) => p.id), provenance: 'source-linked',
