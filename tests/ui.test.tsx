@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../src/App';
 import { SAMPLES } from '../src/samples';
 
 beforeEach(() => {
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
-  const store = new Map<string, string>();
+  const store = new Map<string, string>([['briefready.welcomed', '1']]);
   vi.stubGlobal('localStorage', {
     getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v),
     removeItem: (k: string) => void store.delete(k), clear: () => store.clear(),
@@ -164,5 +164,26 @@ describe('calm states', () => {
     const line = (screen.getByLabelText('What it must do') as HTMLInputElement).value;
     expect(line).toContain('online appointment booking');
     expect(line).toMatch(/Not needed: .*blog/);
+  });
+});
+
+describe('team credit', () => {
+  it('shows a non-blocking card once on a first visit, naming the team and all three members', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: vi.fn(), removeItem: vi.fn(), clear: vi.fn() });
+    render(<App />);
+    expect(screen.queryByRole('dialog', { name: /team/i })).toBeNull();
+    await act(async () => { await vi.advanceTimersByTimeAsync(1300); });
+    const dlg = screen.getByRole('dialog', { name: /team kuchnhipta/i });
+    expect(dlg.getAttribute('aria-modal')).toBe('false');
+    for (const n of ['Khanak Khandelwal', 'Pankaj Parmar', 'Nayan Patidar']) expect(dlg.textContent).toContain(n);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: /team kuchnhipta/i })).toBeNull();
+    vi.useRealTimers();
+  });
+  it('can be reopened on purpose from the sidebar as a modal', () => {
+    render(<App />);
+    fireEvent.click(screen.getAllByRole('button', { name: /about the team/i })[0]);
+    expect(screen.getByRole('dialog', { name: /team kuchnhipta/i }).getAttribute('aria-modal')).toBe('true');
   });
 });
