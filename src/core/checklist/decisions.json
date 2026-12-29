@@ -456,7 +456,7 @@
   "cues": [
    "\\bformat\\b",
    "\\blength\\b",
-   "\\bminutes?\\b",
+   "\\bmin(?:s|utes?)?\\b",
    "\\bwords?\\b",
    "\\bsize\\b",
    "\\bresolution\\b",
@@ -464,7 +464,7 @@
    "\\bsvg\\b",
    "\\bpdf\\b",
    "\\breels?\\b",
-   "\\bseconds?\\b"
+   "\\bsec(?:s|onds?)?\\b"
   ],
   "minCueHits": 1,
   "question": "What format, length or size do you need the final files in?",
