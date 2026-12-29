@@ -84,7 +84,15 @@ export const PAST_RE = new RegExp(
 // A correction cue marks a later statement that replaces an earlier one.
 export const CORRECTION_RE = /\b(?:actually|instead|rather|on second thought|make it|change (?:it )?to|now it'?s|updated?|stretch to|can go (?:up )?to|can stretch)\b/iu;
 
-export const RELATIVE_DATE_RE = /\b(?:today|tonight|tomorrow|day after|next (?:week|month|year|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|this (?:week|month|weekend|friday)|end of (?:the )?(?:week|month|year)|in \d+ (?:days?|weeks?|months?)|within \d+ (?:days?|weeks?|months?)|\d+ (?:days?|weeks?|months?)|kal tak|aaj|parso|(?:by )?(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)|asap)\b/iu;
+const COUNT = '(?:\\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|ek|do|teen|char|paanch|das)';
+const DAYNAME = '(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)';
+export const RELATIVE_DATE_RE = new RegExp(
+  [
+    'today', 'tonight', 'tomorrow', 'day after', `next (?:week|weekend|month|year|${DAYNAME})`, `this (?:week|month|weekend|${DAYNAME})`,
+    'end of (?:the |this |next )?(?:week|month|year)', `(?:in|within) ${COUNT} (?:days?|weeks?|months?)`, '\\d+ (?:days?|weeks?|months?)',
+    `(?:by )?${DAYNAME}`, 'asap',
+    'kal tak', 'aaj', 'parso', '(?:agle|agli|is) (?:hafte|mahine|week|month)', `${COUNT} (?:din|hafte|mahine)`,
+  ].map((s) => `\\b${s}\\b`).join('|'), 'iu');
 
 // "about 6 pages", "around 50k": an approximate number is not a settled one.
 export const APPROX_RE = /(?:\babout|\baround|\bapprox(?:imately|\.)?|\broughly|\bnearly|\balmost|\bclose to|\bsomewhere (?:around|near)|\bor so\b|\bke aas[- ]paas\b|\bke kareeb\b|\blagbhag\b|~)/iu;
