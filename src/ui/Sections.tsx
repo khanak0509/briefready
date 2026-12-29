@@ -48,7 +48,6 @@ export function Review({ result, activeKey, flash, onPick, onPickPoint }: Review
             {ds.map((d) => {
               const def = decisionById(d.id)!;
               const pts = d.pointIds.map((id) => result.points.find((p) => p.id === id)!).filter(Boolean);
-              const excluded = pts.some((p) => p.polarity === 'excluded' && p.status === 'confirmed');
               const compact = g === 'missing';
               return (
                 <article
@@ -61,7 +60,6 @@ export function Review({ result, activeKey, flash, onPick, onPickPoint }: Review
                   <div className="flex items-center gap-2 flex-wrap">
                     {STATUS_ICON[g]}
                     <span className="font-medium">{def.title}</span>
-                    {excluded && <Chip tone="purple">Not needed</Chip>}
                     {pts.some((p) => p.source === 'rules') && <Chip>Word list</Chip>}
                     {compact && <span className="text-ink-3 text-[13px] truncate">{def.why}</span>}
                   </div>
@@ -69,6 +67,7 @@ export function Review({ result, activeKey, flash, onPick, onPickPoint }: Review
                     <div key={p.id} className="mt-2 ml-6 space-y-1">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <q className="rounded-md bg-surface-2 px-1.5 py-0.5 text-[13.5px]">{p.quote}</q>
+                        {p.polarity === 'excluded' && p.status === 'confirmed' && <Chip tone="purple">Not needed</Chip>}
                         {p.value?.raw && p.status === 'confirmed' && <Chip tone="neutral" className="font-mono text-[11.5px]">{p.value.raw}</Chip>}
                         <Chip tone="neutral" icon={<ShieldCheck size={11} />}>{p.source === 'rules' ? 'found by rules' : 'quote verified'}</Chip>
                       </div>
@@ -112,41 +111,55 @@ export function Review({ result, activeKey, flash, onPick, onPickPoint }: Review
 }
 
 // ------------------------------------------------------------------ brief
-const PROV: Record<string, { label: string; tone: Tone }> = {
-  source: { label: 'Source-linked', tone: 'green' },
-  unclear: { label: 'Source-linked · unclear', tone: 'yellow' },
-  check: { label: 'Checklist-derived', tone: 'blue' },
-  user: { label: 'User-edited', tone: 'accent' },
+const PROV: Record<string, { label: string; tone: Tone; hint: string }> = {
+  source: { label: 'Source-linked', tone: 'green', hint: 'Backed by a quote from the request' },
+  unclear: { label: 'Source-linked · unclear', tone: 'yellow', hint: 'The request mentions it, but not clearly' },
+  check: { label: 'Checklist-derived', tone: 'blue', hint: 'Not in the request. Our checklist for this project type says it should be settled' },
+  user: { label: 'User-edited', tone: 'accent', hint: 'You changed this line. It is no longer backed by the request' },
 };
 
 export function Brief({ lines, edits, onEdit, onTrace, activeId }: {
   lines: BriefLine[]; edits: Record<string, string>; onEdit: (id: string, v: string | null) => void;
   onTrace: (l: BriefLine) => void; activeId: string | null;
 }) {
+  const isDone = (l: BriefLine) => l.status === 'confirmed' || (edits[l.decisionId] !== undefined && edits[l.decisionId].trim() !== '' && edits[l.decisionId] !== TBC);
+  const groups = [
+    { title: 'From the request', lines: lines.filter(isDone) },
+    { title: 'To be confirmed with the client', lines: lines.filter((l) => !isDone(l)) },
+  ].filter((g) => g.lines.length);
   return (
-    <div role="list" className="divide-y divide-line-subtle">
-      {lines.map((l) => {
-        const edited = edits[l.decisionId] !== undefined;
-        const value = edited ? edits[l.decisionId] : l.text;
-        const tbc = !edited && l.text === TBC;
-        const prov = edited ? PROV.user : l.provenance === 'checklist-derived' ? PROV.check : l.status === 'unclear' ? PROV.unclear : PROV.source;
-        return (
-          <div role="listitem" key={l.decisionId} className={cn('grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)_auto] gap-x-3 gap-y-1 items-center px-4 py-2', activeId === l.decisionId && 'bg-accent-soft/50')}>
-            <button onClick={() => onTrace(l)} title="Show where this came from" className="trace text-left text-[13.5px] font-medium text-ink-2 hover:text-ink underline decoration-dotted decoration-ink-4 underline-offset-4">{l.label}</button>
-            <div className="min-w-0">
-              <Input aria-label={l.label} value={value} onChange={(e) => onEdit(l.decisionId, e.target.value)}
-                className={cn(tbc && 'italic text-yellow bg-yellow-bg/40 border-yellow-line/60')} />
-              {!edited && l.status === 'unclear' && l.quote && (
-                <p className="mt-1 text-[12px] text-yellow">unclear: <q>{l.quote.length > 90 ? l.quote.slice(0, 89) + '…' : l.quote}</q></p>
-              )}
-            </div>
-            <div className="flex items-center gap-2 justify-self-start sm:justify-self-end">
-              <Chip tone={prov.tone}>{prov.label}</Chip>
-              {edited && <button className="link text-[12.5px] text-ink-3 hover:text-ink underline inline-flex items-center gap-1" onClick={() => onEdit(l.decisionId, null)}><Undo2 size={12} />reset</button>}
-            </div>
+    <div role="list">
+      {groups.map((g) => (
+        <div key={g.title}>
+          <div className="flex items-center gap-2 px-4 h-8 bg-surface border-y border-line-subtle first:border-t-0 text-[12px] font-medium uppercase tracking-[0.04em] text-ink-3">
+            {g.title} <span className="normal-case tracking-normal text-ink-4 tabular-nums">{g.lines.length}</span>
           </div>
-        );
-      })}
+          <div className="divide-y divide-line-subtle">
+            {g.lines.map((l) => {
+              const edited = edits[l.decisionId] !== undefined;
+              const value = edited ? edits[l.decisionId] : l.text;
+              const tbc = !edited && l.text === TBC;
+              const prov = edited ? PROV.user : l.provenance === 'checklist-derived' ? PROV.check : l.status === 'unclear' ? PROV.unclear : PROV.source;
+              return (
+                <div role="listitem" key={l.decisionId} className={cn('grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)_auto] gap-x-3 gap-y-1 items-center px-4 py-2', activeId === l.decisionId && 'bg-accent-soft/50')}>
+                  <button onClick={() => onTrace(l)} title={l.status === 'missing' ? 'Not in the request' : 'Show where this came from'} className="trace text-left text-[13.5px] font-medium text-ink-2 hover:text-ink underline decoration-dotted decoration-ink-4 underline-offset-4">{l.label}</button>
+                  <div className="min-w-0">
+                    <Input aria-label={l.label} value={value} onChange={(e) => onEdit(l.decisionId, e.target.value)}
+                      className={cn(tbc && 'italic text-yellow bg-yellow-bg/40 border-yellow-line/60')} />
+                    {!edited && l.status === 'unclear' && l.quote && (
+                      <p className="mt-1 text-[12px] text-yellow">unclear: <q>{l.quote.length > 90 ? l.quote.slice(0, 89) + '…' : l.quote}</q></p>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2 justify-self-start sm:justify-self-end">
+                    <Chip tone={prov.tone} title={prov.hint}>{prov.label}</Chip>
+                    {edited && <button className="link text-[12.5px] text-ink-3 hover:text-ink underline inline-flex items-center gap-1" onClick={() => onEdit(l.decisionId, null)}><Undo2 size={12} />reset</button>}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
@@ -239,7 +252,9 @@ export function Proof({ result }: { result: AnalysisResult }) {
         {result.proof.map((e: ProofEntry) => (
           <div key={e.itemId} className="px-4 py-3">
             <div className="flex items-center gap-2 flex-wrap">
-              <Chip tone={OUT[e.outcome].tone} icon={OUT[e.outcome].icon}>{OUT[e.outcome].label}</Chip>
+              {e.outcome === 'passed' && e.proposedLabel === 'unclear'
+                ? <Chip tone="yellow" icon={<CircleHelp size={14} />}>Kept as Unclear</Chip>
+                : <Chip tone={OUT[e.outcome].tone} icon={OUT[e.outcome].icon}>{OUT[e.outcome].label}</Chip>}
               <span className="text-[12.5px] text-ink-3">model said {e.proposedLabel}{e.proposedPolarity === 'excluded' ? ', excluded' : ''}</span>
             </div>
             <q className="mt-1.5 inline-block rounded-md bg-surface-2 px-1.5 py-0.5 text-[13.5px]">{e.spans.join(' … ')}</q>
