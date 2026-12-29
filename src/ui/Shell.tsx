@@ -1,4 +1,4 @@
-import { ChevronRight, FileText, HelpCircle, ListChecks, MessageSquareText, PanelLeftClose, PanelLeftOpen, PencilLine, Search, ShieldCheck, Sparkles } from 'lucide-react';
+import { ChevronRight, FileText, HelpCircle, ListChecks, MessageSquareText, PanelLeftClose, PanelLeftOpen, PencilLine, Search, ShieldCheck, Sparkles, Users } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Avatar, Kbd, cn } from './kit';
 
@@ -15,8 +15,8 @@ export function Logo({ size = 22 }: { size?: number }) {
 
 export interface SampleNav { id: string; name: string; active: boolean }
 
-export function Sidebar({ samples, onSample, onNew, onHow, onProof, onPalette, status, view }: {
-  samples: SampleNav[]; onSample: (id: string) => void; onNew: () => void; onHow: () => void; onProof: () => void; onPalette: () => void;
+export function Sidebar({ samples, onSample, onNew, onHow, onProof, onPalette, onTeam, status, view }: {
+  samples: SampleNav[]; onSample: (id: string) => void; onNew: () => void; onHow: () => void; onProof: () => void; onPalette: () => void; onTeam: () => void;
   status: { tone: 'green' | 'blue' | 'yellow'; title: string; body: string }; view: 'workspace';
 }) {
   const [collapsed, setCollapsed] = useState(false);
@@ -72,6 +72,7 @@ export function Sidebar({ samples, onSample, onNew, onHow, onProof, onPalette, s
           {!collapsed && <div className="px-2 pb-1 text-[11.5px] font-medium text-ink-4">Help</div>}
           <Item icon={<HelpCircle size={16} />} label="How it works" onClick={onHow} />
           <Item icon={<ShieldCheck size={16} />} label="How was this checked?" onClick={onProof} />
+          <Item icon={<Users size={16} />} label="About the team" onClick={onTeam} />
         </div>
       </nav>
       {!collapsed && (
