@@ -132,16 +132,22 @@ export default function App() {
     if (window.matchMedia?.('(max-width: 767px)').matches) setTimeout(() => document.getElementById('review')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
   };
 
-  // first visit only: a small non-blocking card with the team's names (never reopens by itself)
+  // First visit only: a small non-blocking credit card. It never interrupts: if the visitor has already
+  // clicked or typed, or something else is open, it stays away. It never reopens by itself.
   useEffect(() => {
     let seen = false;
     try { seen = localStorage.getItem('briefready.welcomed') === '1'; } catch { /* storage may be blocked */ }
     if (seen) return;
+    let interacted = false;
+    const mark = () => { interacted = true; };
+    window.addEventListener('pointerdown', mark, { once: true });
+    window.addEventListener('keydown', mark, { once: true });
     const t = setTimeout(() => {
-      setTeam((cur) => cur ?? 'card');
       try { localStorage.setItem('briefready.welcomed', '1'); } catch { /* ignore */ }
+      if (interacted || document.querySelector('[role=dialog], [cmdk-root]')) return;
+      setTeam((cur) => cur ?? 'card');
     }, 1200);
-    return () => clearTimeout(t);
+    return () => { clearTimeout(t); window.removeEventListener('pointerdown', mark); window.removeEventListener('keydown', mark); };
   }, []);
 
   useEffect(() => {
