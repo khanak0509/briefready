@@ -1,6 +1,6 @@
 // Vercel serverless function. Returns the model's raw Proposal only; verification happens in the client.
 import { createHash } from 'node:crypto';
-import { extract, LlmError } from '../src/server/llm';
+import { extract, LlmError } from '../src/server/llm.js';
 
 declare const process: { env: Record<string, string | undefined> };
 

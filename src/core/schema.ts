@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { DECISION_IDS } from './checklist';
-import { SCHEMA_VERSION, type Proposal } from './types';
+import { DECISION_IDS } from './checklist/index.js';
+import { SCHEMA_VERSION, type Proposal } from './types.js';
 
 const KINDS = ['deliverable', 'feature', 'scope', 'style', 'constraint', 'date', 'budget', 'responsibility', 'other'] as const;
 const VALUE_TYPES = ['none', 'number', 'money', 'date', 'duration', 'list'] as const;

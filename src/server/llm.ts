@@ -1,8 +1,8 @@
 // Provider adapter. OpenAI-compatible chat/completions; Adaption by default.
 // Returns a cleaned Proposal or throws. It never returns prose for display.
-import { coerceProposal, modelJsonSchema, parseModelJson } from '../core/schema';
-import type { Proposal } from '../core/types';
-import { fewShot, systemPrompt, userMessage } from './prompt';
+import { coerceProposal, modelJsonSchema, parseModelJson } from '../core/schema.js';
+import type { Proposal } from '../core/types.js';
+import { fewShot, systemPrompt, userMessage } from './prompt.js';
 
 declare const process: { env: Record<string, string | undefined> };
 
