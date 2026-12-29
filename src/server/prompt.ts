@@ -1,4 +1,4 @@
-import { DECISIONS } from '../core/checklist';
+import { DECISIONS } from '../core/checklist/index.js';
 
 export const BOUNDARY = 'REQUEST';
 

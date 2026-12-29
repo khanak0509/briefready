@@ -1,11 +1,20 @@
+// Both ends of the model call: the shape we ask for, and the cleanup of what comes back. This is not the safety net.
+// A reply that passes here is still only a claim; verify.ts checks every quote against the request. So cleanup is
+// forgiving (small models drift) but never "helpful": it drops or defaults, it never invents a quote.
+// Called by src/server/llm.ts. The '.js' on the imports is needed: the Vercel function runs this as native ESM and
+// crashed without it.
 import { z } from 'zod';
-import { DECISION_IDS } from './checklist';
-import { SCHEMA_VERSION, type Proposal } from './types';
+import { DECISION_IDS } from './checklist/index.js';
+import { SCHEMA_VERSION, type Proposal } from './types.js';
 
 const KINDS = ['deliverable', 'feature', 'scope', 'style', 'constraint', 'date', 'budget', 'responsibility', 'other'] as const;
 const VALUE_TYPES = ['none', 'number', 'money', 'date', 'duration', 'list'] as const;
 
-/** The exact shape we ask the model for (also used to build the JSON Schema sent to the provider). */
+/**
+ * The exact shape we ask the model for. It is only used to build the JSON Schema sent to the provider (strict mode),
+ * nothing calls .parse() on it: replies go through coerceProposal below. The caps (4 spans, 30 items) repeat rules 2
+ * and 11 of src/server/prompt.ts. `spans` comes first because the prompt tells the model to quote before it labels.
+ */
 export const ModelOutput = z.object({
   projectType: z.enum(['website', 'app', 'other']),
   items: z.array(z.object({
@@ -26,10 +35,14 @@ export function modelJsonSchema(): Record<string, unknown> {
 /**
  * Small models drift: unknown kinds, 6 spans, missing ids, code fences. Clean up what is safely
  * fixable, drop what is not. The verifier downstream is the real safety net, not this.
+ * The defaults all lean to the cautious side: an unreadable label becomes 'unclear' (never 'confirmed'), an unknown
+ * decision id becomes null, an unreadable value is dropped. An item with no usable quote is dropped, since there
+ * would be nothing to verify. Pinned by tests/schema.test.ts ('drops items without quotes, caps spans at 4, ...').
  */
 export function coerceProposal(raw: unknown): Proposal | null {
   if (!raw || typeof raw !== 'object') return null;
   const o = raw as Record<string, unknown>;
+  // same fallback as guessProjectType in rules.ts; the user can change the type on screen anyway
   const pt = o.projectType === 'app' || o.projectType === 'other' ? o.projectType : 'website';
   const items = Array.isArray(o.items) ? o.items : [];
   const out: Proposal['items'] = [];
@@ -55,13 +68,17 @@ export function coerceProposal(raw: unknown): Proposal | null {
       label: x.label === 'confirmed' ? 'confirmed' : 'unclear',
     });
   });
-  // ids must be unique
+  // ids must be unique: verify.ts builds point ids (p_<id>) from them and the UI looks points up by id
   const seen = new Set<string>();
   out.forEach((it, i) => { if (seen.has(it.id)) it.id = `${it.id}_${i}`; seen.add(it.id); });
   return { schemaVersion: SCHEMA_VERSION, projectType: pt, items: out };
 }
 
-/** Pull the first JSON object out of a model reply (handles ```json fences and chatter). */
+/**
+ * Pull the first JSON object out of a model reply (handles ```json fences and chatter). Takes everything from the
+ * first "{" to the last "}", so a reply with stray braces in the chatter around it fails to parse and gives null.
+ * The caller treats null as a bad reply and tries the next request variant.
+ */
 export function parseModelJson(text: string): unknown {
   const t = text.trim();
   const fenced = t.match(/```(?:json)?\s*([\s\S]*?)```/i);
