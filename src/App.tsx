@@ -18,9 +18,11 @@ import type { PaletteAction } from './ui/Palette';
 import { MOBILE_ICONS, MobileNav, Page, Sidebar } from './ui/Shell';
 import { Brief, Checklist, Proof, Questions, Review } from './ui/Sections';
 import TeamDialog from './ui/Team';
+import ErrorBoundary from './ui/ErrorBoundary';
 
 // the command palette (and its library) is only downloaded when someone opens it
-const CommandPalette = lazy(() => import('./ui/Palette'));
+// one automatic retry, because a dropped connection is the usual reason a chunk fails
+const CommandPalette = lazy(() => import('./ui/Palette').catch(() => new Promise<typeof import('./ui/Palette')>((res, rej) => setTimeout(() => import('./ui/Palette').then(res, rej), 600))));
 
 const MAX = 6000;
 const TYPE_LABEL: Record<ProjectType, string> = { website: 'Website', app: 'App', other: 'Other' };
@@ -480,7 +482,11 @@ export default function App() {
         { label: 'Request', icon: MOBILE_ICONS.request, to: 'request' }, { label: 'Review', icon: MOBILE_ICONS.review, to: 'review' },
         { label: 'Brief', icon: MOBILE_ICONS.brief, to: 'brief' }, { label: 'Questions', icon: MOBILE_ICONS.questions, to: 'questions' },
       ]} />
-      {paletteOpen && <Suspense fallback={null}><CommandPalette setOpen={setPaletteOpen} actions={palette} /></Suspense>}
+      {paletteOpen && (
+        <ErrorBoundary onError={() => { setPaletteOpen(false); toast.error('Quick actions could not load. Check your connection and try ⌘K again.'); }} fallback={() => null}>
+          <Suspense fallback={null}><CommandPalette setOpen={setPaletteOpen} actions={palette} /></Suspense>
+        </ErrorBoundary>
+      )}
       <Toaster position="bottom-right" toastOptions={{ className: '!rounded-xl !border-line !shadow-[var(--shadow-pop)] !text-[13.5px]' }} />
 
       {team && <TeamDialog modal={team === 'modal'} onClose={() => setTeam(null)} />}
