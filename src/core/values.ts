@@ -49,7 +49,7 @@ const DIGITS = '(?:\\d{1,3}(?:,\\d{2,3})*,\\d{3}|\\d+)(?:\\.\\d+)?';
 const CUR_PRE = '(?:₹|\\brs\\.?|\\binr|\\$|\\busd)';
 const CUR_POST = '(?:\\/-|rs\\b|rupees?\\b|rupa(?:y|iy)[ae]\\b|inr\\b|usd\\b|dollars?\\b)';
 const AMOUNT =
-  `(${CUR_PRE}\\s*)?(?:(?<![a-z\\d.,])(${DIGITS})(?:\\s*(${LONG_MULT}|k|cr|l|m))?|\\b(${WORD_NUM}|an?(?=\\s+(?:${LONG_MULT})))(?:[\\s-]+(${LONG_MULT}))?)` +
+  `(${CUR_PRE}\\s*)?(?:(?:(?<=${CUR_PRE}\\s*)|(?<![a-z\\d.,]))(${DIGITS})(?:\\s*(${LONG_MULT}|k|cr|l|m))?|\\b(${WORD_NUM}|an?(?=\\s+(?:${LONG_MULT})))(?:[\\s-]+(${LONG_MULT}))?)` +
   `(?=\\s*${CUR_POST}|(?![a-z\\d]|[.,]\\d))(\\s*${CUR_POST})?`;
 
 interface Amount { base: number; mult: number; start: number; end: number; marked: boolean; prefixed: boolean; word: boolean }
@@ -79,7 +79,7 @@ const JOIN = /^\s*(?:[–—-]|to|se)\s*$/;
 
 export function parseMoney(raw: string): Money | null {
   const s = raw.toLowerCase();
-  const currency: Money['currency'] = /₹|\brs\b|\drs\b|\brs\.|\binr|rupee|rupa(?:y|iy)|\/-/.test(s) ? 'INR' : /\$|\busd|dollar/.test(s) ? 'USD' : 'unknown';
+  const currency: Money['currency'] = /₹|\brs(?=[\s\d.]|$)|\drs\b|\binr|rupee|rupa(?:y|iy)|\/-/.test(s) ? 'INR' : /\$|\busd|dollar/.test(s) ? 'USD' : 'unknown';
   const all = readAmounts(s);
 
   // Ranges first: "20-25k", "1.5L–2L", "between 20 and 25 thousand"
@@ -87,7 +87,8 @@ export function parseMoney(raw: string): Money | null {
     const [a, b] = [all[i], all[i + 1]];
     const gap = s.slice(a.end, b.start);
     const between = /\bbetween\s*$/.test(s.slice(0, a.start)) && /^\s*(?:and|&)\s*$/.test(gap);
-    if (!(JOIN.test(gap) || between) || !(a.marked || b.marked)) continue;
+    const bothBig = isBareAmount(s, a) && isBareAmount(s, b) && a.base >= 1000 && a.base < b.base; // "15000-20000"
+    if (!(JOIN.test(gap) || between) || !(a.marked || b.marked || bothBig)) continue;
     // in "20-25k" the k belongs to both numbers; in "500-1k" it does not
     const lowMult = a.mult === 1 && b.mult > 1 && a.base < b.base ? b.mult : a.mult;
     const pair = [Math.round(a.base * lowMult), Math.round(b.base * b.mult)];
@@ -101,6 +102,7 @@ export function parseMoney(raw: string): Money | null {
 /** A plain number is only money if it is big enough and is not counting something or part of a date. */
 function isBareAmount(s: string, x: Amount): boolean {
   if (x.word || x.base < 100) return false; // "budget 25" could mean 25 or 25k: do not guess
+  if (x.base >= 1e9) return false; // a phone number
   if (new RegExp(`^${UNIT}`).test(s.slice(x.end))) return false;
   return !(/^20\d\d$/.test(String(x.base)) && new RegExp(`(?:${MON}[\\s,'’]*|\\d[/.-])$`).test(s.slice(0, x.start)));
 }
@@ -181,6 +183,8 @@ export function parseDate(raw: string): DateVal | null {
   if ((m = find(`\\b${MONTH}\\s+${DAY}\\b${NOT_COUNT}${YEAR}`)))
     return valid({ day: +m[2], month: monthNo(m[1]), year: yearOf(m[3], m[4], m[5]) });
 
+  // 2027-01-15 can only be read one way
+  if ((m = find('\\b(20\\d\\d)-(\\d\\d)-(\\d\\d)\\b'))) return valid({ day: +m[3], month: +m[2], year: +m[1] });
   // numeric with a year: 15-01-2027, 15/1/27, 15.01.2027
   if ((m = find('(?<![\\d./-])(\\d{1,2})([/.-])(\\d{1,2})\\2(20\\d\\d|\\d\\d)(?![\\d/-])')))
     return valid({ day: +m[1], month: +m[3], year: yearOf(m[4]) });
