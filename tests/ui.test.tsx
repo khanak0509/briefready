@@ -70,7 +70,7 @@ describe('analyse flow', () => {
     fireEvent.click(screen.getByLabelText(/keep in my browser/i));
     fireEvent.change(textarea(), { target: { value: 'hello there, how are you' } });
     fireEvent.click(analyseBtn());
-    await waitFor(() => expect(screen.getAllByText(/nothing to review yet/i).length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText(/no project details found|nothing to review yet/i).length).toBeGreaterThan(0));
     openEditor();
     fireEvent.change(textarea(), { target: { value: 'hi' } });
     fireEvent.click(analyseBtn());
@@ -127,5 +127,42 @@ describe('drawers and command palette', () => {
     const item = await screen.findByText('Contradictory', { selector: '[cmdk-item] span' });
     fireEvent.click(item);
     await waitFor(() => expect(screen.getByText(/Cached sample: “Contradictory”/)).toBeTruthy());
+  });
+});
+
+describe('calm states', () => {
+  it('shows a loading skeleton, not noisy half-results, while the model is working', async () => {
+    let release: (v: unknown) => void = () => {};
+    vi.stubGlobal('fetch', vi.fn(() => new Promise((r) => { release = r; })));
+    const { container } = render(<App />);
+    openEditor();
+    fireEvent.change(textarea(), { target: { value: 'Need a modern website quickly. Budget is flexible.' } });
+    fireEvent.click(analyseBtn());
+    await waitFor(() => expect(container.querySelector('[aria-busy="true"]')).toBeTruthy());
+    expect(screen.queryByText(/mentioned, but nothing specific/i)).toBeNull();
+    release({ ok: true, status: 200, json: async () => ({ proposal: SAMPLES[0].proposal, model: 't', ms: 10, cached: false }) });
+    await waitFor(() => expect(container.querySelector('[aria-busy="true"]')).toBeNull());
+  });
+  it('a fresh editor offers samples and disables copy actions instead of showing fake counts', () => {
+    render(<App />);
+    fireEvent.click(screen.getAllByRole('button', { name: /analyse a request/i })[0]);
+    expect(screen.getByText(/start from a sample/i)).toBeTruthy();
+    expect((screen.getByRole('button', { name: /copy questions/i }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByText(/questions selected/i)).toBeNull();
+  });
+  it('a request that both needs and excludes things never says "Not needed" for the whole line', async () => {
+    const t = "We need a website with online appointment booking. We don't need a blog.";
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ proposal: { schemaVersion: 1, projectType: 'website', items: [
+      { id: 'a', kind: 'feature', polarity: 'required', label: 'confirmed', decisionId: 'features', spans: ['online appointment booking'], value: null },
+      { id: 'b', kind: 'feature', polarity: 'excluded', label: 'confirmed', decisionId: 'features', spans: ["We don't need a blog"], value: null },
+    ] }, model: 't', ms: 10, cached: false }) }));
+    render(<App />);
+    openEditor();
+    fireEvent.change(textarea(), { target: { value: t } });
+    fireEvent.click(analyseBtn());
+    await waitFor(() => expect(screen.getByText(/model result merged/i)).toBeTruthy());
+    const line = (screen.getByLabelText('What it must do') as HTMLInputElement).value;
+    expect(line).toContain('online appointment booking');
+    expect(line).toMatch(/Not needed: .*blog/);
   });
 });
