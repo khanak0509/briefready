@@ -40,7 +40,7 @@ export default function Original({ result, original, active, onPick }: Props) {
   const segs = useMemo(() => buildSegments(result), [result]);
   const activeSet = new Set(active);
   return (
-    <div className="original" aria-label="Original request with highlights" tabIndex={0}>
+    <div className="original doc" aria-label="Original request with highlights" tabIndex={0}>
       {segs.map((s) => {
         const text = original.slice(s.start, s.end);
         const isActive = s.pids.some((p) => activeSet.has(p)) || (!!s.cue && activeSet.has(`cue:${s.cue}`));
