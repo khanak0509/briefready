@@ -1,54 +1,73 @@
+import {
+  CheckCircle2, ClipboardCopy, Download, FileText, HelpCircle, Mail, MessageSquareText, PencilLine, Play, ShieldCheck, Sparkles, Trash2, TriangleAlert, X,
+} from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Toaster, toast } from 'sonner';
 import { API_MESSAGES, ApiError, fetchProposal } from './api';
 import { copyText, download } from './clipboard';
 import {
   briefMarkdown, buildBrief, buildChecklist, buildQuestions, questionsText, readiness, type BriefLine,
 } from './core/compose';
-import type { AnalysisResult, DecisionResult, Point, ProjectType, Proposal } from './core/types';
 import { maskNoise } from './core/rules';
+import type { AnalysisResult, DecisionResult, Point, ProjectType, Proposal } from './core/types';
 import { analyze } from './core/verify';
 import { SAMPLES } from './samples';
+import { Button, Card, Chip, Drawer, Kbd, SectionTitle, Textarea, Bar, Avatar, Empty, cn } from './ui/kit';
 import Original from './ui/Original';
-import { Brief, Checklist, Pill, Proof, Questions, Review } from './ui/Sections';
+import { CommandPalette, type PaletteAction } from './ui/Palette';
+import { MOBILE_ICONS, MobileNav, Page, Sidebar } from './ui/Shell';
+import { Brief, Checklist, Proof, Questions, Review } from './ui/Sections';
 
 const MAX = 6000;
-const TYPE_LABEL: Record<ProjectType, string> = { website: 'Website', app: 'Mobile or web app', other: 'Other (logo, video, writing…)' };
+const TYPE_LABEL: Record<ProjectType, string> = { website: 'Website', app: 'App', other: 'Other' };
 type Phase = 'idle' | 'rules' | 'done' | 'failed';
+type BannerKind = 'sample' | 'model' | 'rules' | 'warn' | 'busy';
 
 export default function App() {
   const first = SAMPLES[0];
   const [text, setText] = useState(first.text);
   const [analysedText, setAnalysedText] = useState(first.text);
+  const [sampleId, setSampleId] = useState<string | null>(first.id);
   const [proposal, setProposal] = useState<Proposal | null>(first.proposal);
   const [typeSel, setTypeSel] = useState<ProjectType | 'auto'>('auto');
   const [result, setResult] = useState<AnalysisResult>(() => analyze(first.text, first.proposal));
   const [phase, setPhase] = useState<Phase>('done');
-  const [banner, setBanner] = useState<{ kind: 'sample' | 'model' | 'rules' | 'warn' | 'busy'; msg: string } | null>(
-    { kind: 'sample', msg: 'This is a cached sample result. Paste your own request on the left and press Analyse.' });
+  const [banner, setBanner] = useState<{ kind: BannerKind; msg: string } | null>(
+    { kind: 'sample', msg: 'This is a cached sample result. Paste your own request to run the real thing.' });
   const [keepLocal, setKeepLocal] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [hero, setHero] = useState(true);
   const [edits, setEdits] = useState<Record<string, string>>({});
   const [checks, setChecks] = useState<Record<string, boolean>>({});
   const [picked, setPicked] = useState<Record<string, boolean>>({});
   const [active, setActive] = useState<string[]>([]);
   const [activeDecision, setActiveDecision] = useState<string | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+  const [proofOpen, setProofOpen] = useState(false);
+  const [howOpen, setHowOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const scrollOriginal = useRef(false);
+  const taRef = useRef<HTMLTextAreaElement>(null);
 
   const dirty = text !== analysedText;
   const lines = useMemo(() => buildBrief(result), [result]);
   const checklist = useMemo(() => buildChecklist(lines), [lines]);
   const questions = useMemo(() => buildQuestions(result), [result]);
   const ready = useMemo(() => readiness(result), [result]);
+  const effectiveType = typeSel === 'auto' ? undefined : typeSel;
+  const sample = SAMPLES.find((s) => s.id === sampleId) ?? null;
 
-  // restore a saved draft (text and edits stay on this device only)
+  // restore a saved draft (stays on this device only)
   useEffect(() => {
     try {
       const raw = localStorage.getItem('briefready.draft');
       if (!raw) return;
       const d = JSON.parse(raw) as { text?: string; edits?: Record<string, string> };
-      if (typeof d.text === 'string' && d.text.trim() && d.text !== first.text) { setText(d.text); setBanner({ kind: 'warn', msg: 'Your last draft was restored. Press Analyse to review it again.' }); }
+      if (typeof d.text === 'string' && d.text.trim() && d.text !== first.text) {
+        setText(d.text); setSampleId(null); setEditing(true);
+        setBanner({ kind: 'warn', msg: 'Your last draft was restored. Press Analyse to review it again.' });
+      }
       if (d.edits) setEdits(d.edits);
     } catch { /* ignore */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -62,9 +81,7 @@ export default function App() {
     scrollOriginal.current = false;
     document.querySelector('.original [data-active="1"]')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }, [active]);
-  useEffect(() => { if (toast) { const t = setTimeout(() => setToast(null), 1800); return () => clearTimeout(t); } }, [toast]);
-
-  const effectiveType = typeSel === 'auto' ? undefined : typeSel;
+  useEffect(() => { if (editing) taRef.current?.focus(); }, [editing]);
 
   const run = useCallback(async () => {
     const t = text.slice(0, MAX);
@@ -72,13 +89,13 @@ export default function App() {
     abortRef.current?.abort();
     const ctl = new AbortController();
     abortRef.current = ctl;
-    setAnalysedText(text); setActive([]); setActiveDecision(null);
-    setProposal(null);
-    const rules = analyze(t, null, { projectType: effectiveType });
-    setResult(rules);
+    setAnalysedText(text); setSampleId(null); setEditing(false); setHero(false);
+    setActive([]); setActiveDecision(null); setProposal(null);
+    setResult(analyze(t, null, { projectType: effectiveType }));
     const over = text.length > MAX ? ` Only the first ${MAX.toLocaleString()} characters were used.` : '';
     if (keepLocal) {
-      setPhase('done'); setBanner({ kind: 'rules', msg: `Rules-only mode (nothing left your browser). Features and responsibilities need the model.${over}` });
+      setPhase('done');
+      setBanner({ kind: 'rules', msg: `Rules-only mode: nothing left your browser. Features and responsibilities need the model.${over}` });
       return;
     }
     setPhase('rules');
@@ -90,7 +107,7 @@ export default function App() {
       setProposal(reply.proposal);
       setResult(analyze(t, reply.proposal, { projectType: effectiveType }));
       setPhase('done');
-      setBanner({ kind: 'model', msg: `Model result merged (${(reply.ms / 1000).toFixed(1)} s${reply.cached ? ', cached' : ''}). Every quote below was checked against your text.${over}` });
+      setBanner({ kind: 'model', msg: `Model result merged (${(reply.ms / 1000).toFixed(1)} s${reply.cached ? ', cached' : ''}). Every quote was checked against your text.${over}` });
     } catch (e) {
       if (abortRef.current !== ctl) return;
       const code = e instanceof ApiError ? e.code : 'provider';
@@ -108,38 +125,37 @@ export default function App() {
   const loadSample = (id: string) => {
     const s = SAMPLES.find((x) => x.id === id)!;
     abortRef.current?.abort();
-    setText(s.text); setAnalysedText(s.text); setProposal(s.proposal); setTypeSel('auto');
-    setResult(analyze(s.text, s.proposal)); setPhase('done');
+    setText(s.text); setAnalysedText(s.text); setProposal(s.proposal); setTypeSel('auto'); setSampleId(s.id);
+    setResult(analyze(s.text, s.proposal)); setPhase('done'); setEditing(false);
     setEdits({}); setChecks({}); setPicked({}); setActive([]); setActiveDecision(null);
-    setBanner({ kind: 'sample', msg: `Cached sample: “${s.name}”. Edit the text or paste your own, then press Analyse.` });
+    setBanner({ kind: 'sample', msg: `Cached sample: “${s.name}”. Click any highlight to trace it, or paste your own request.` });
+  };
+  const newRequest = () => {
+    abortRef.current?.abort();
+    setText(''); setAnalysedText(''); setSampleId(null); setProposal(null); setResult(analyze('', null)); setPhase('idle');
+    setEdits({}); setChecks({}); setPicked({}); setActive([]); setActiveDecision(null); setBanner(null); setEditing(true); setHero(false);
   };
 
   const changeType = (v: ProjectType | 'auto') => {
     setTypeSel(v);
-    const t = analysedText.slice(0, MAX);
-    setResult(analyze(t, proposal, { projectType: v === 'auto' ? undefined : v }));
+    setResult(analyze(analysedText.slice(0, MAX), proposal, { projectType: v === 'auto' ? undefined : v }));
   };
 
   // ---- two-way tracing
   const focusDecision = (d: DecisionResult, fromOriginal = false) => {
-    const ids = d.pointIds.length ? d.pointIds : [`cue:${d.id}`];
-    setActive(ids); setActiveDecision(d.id);
+    setActive(d.pointIds.length ? d.pointIds : [`cue:${d.id}`]); setActiveDecision(d.id);
     scrollOriginal.current = !fromOriginal;
     if (fromOriginal) {
       setFlash(d.id); setTimeout(() => setFlash(null), 1300);
       document.getElementById(`card-${d.id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    }
+    } else document.getElementById('request')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   };
   const onPickOriginal = (pids: string[], cue: string | null) => {
     const pt = result.points.find((p) => p.id === pids[0]);
     const d = result.decisions.find((x) => (pt && x.id === pt.decisionId) || (cue && x.id === cue));
-    if (d) focusDecision(d, true);
-    else { setActive(pids); setActiveDecision(null); }
+    if (d) focusDecision(d, true); else { setActive(pids); setActiveDecision(null); }
   };
-  const onTraceLine = (l: BriefLine) => {
-    const d = result.decisions.find((x) => x.id === l.decisionId);
-    if (d) focusDecision(d);
-  };
+  const onTraceLine = (l: BriefLine) => { const d = result.decisions.find((x) => x.id === l.decisionId); if (d) focusDecision(d); };
   const onPickPoint = (p: Point) => { setActive([p.id]); setActiveDecision(null); scrollOriginal.current = true; };
 
   // ---- output
@@ -149,143 +165,273 @@ export default function App() {
   const em = questionsText(chosen, 'email');
   const checklistOut = checklist.map((c) => ({ ...c, done: checks[c.decisionId] ?? c.done }));
   const md = briefMarkdown(result, finalLines, checklistOut);
-
-  const copy = async (label: string, value: string) => setToast((await copyText(value)) ? `${label} copied` : 'Copy failed. Select the text and copy it manually.');
+  const copy = async (label: string, value: string) => {
+    if (await copyText(value)) toast.success(`${label} copied`); else toast.error('Copy failed. Select the text and copy it manually.');
+  };
 
   const empty = result.points.length === 0 && result.decisions.every((d) => d.status === 'missing');
+  const conflicts = result.decisions.filter((d) => d.conflict).length;
+  const s = result.stats;
+  const status = sample || (phase === 'idle' && !analysedText)
+    ? { tone: 'blue' as const, title: sample ? 'Cached sample' : 'Ready', body: sample ? 'Pre-computed result, no model call.' : 'Paste a request to start.' }
+    : result.mode === 'full' ? { tone: 'green' as const, title: 'Model + rules', body: 'Quotes checked in your browser.' }
+    : { tone: 'yellow' as const, title: 'Rules only', body: phase === 'rules' ? 'Model is refining…' : 'No model result for this text.' };
+  const blocked = ready.blockers.length > 0;
+
+  const palette: PaletteAction[] = [
+    { id: 'run', group: 'Actions', label: 'Analyse the request', icon: <Play size={15} />, hint: '⌘↵', run: () => void run() },
+    { id: 'new', group: 'Actions', label: 'New request (paste your own)', icon: <PencilLine size={15} />, run: newRequest },
+    { id: 'wa', group: 'Copy', label: 'Copy questions for WhatsApp', icon: <MessageSquareText size={15} />, run: () => void copy('WhatsApp message', wa) },
+    { id: 'em', group: 'Copy', label: 'Copy questions as email', icon: <Mail size={15} />, run: () => void copy('Email', em) },
+    { id: 'md', group: 'Copy', label: 'Copy brief (Markdown)', icon: <ClipboardCopy size={15} />, run: () => void copy('Brief', md) },
+    { id: 'dl', group: 'Copy', label: 'Download brief (.md)', icon: <Download size={15} />, run: () => download('project-brief.md', md) },
+    { id: 'proof', group: 'Help', label: 'How was this checked? (Proof view)', icon: <ShieldCheck size={15} />, run: () => setProofOpen(true) },
+    { id: 'how', group: 'Help', label: 'How it works', icon: <HelpCircle size={15} />, run: () => setHowOpen(true) },
+    { id: 'local', group: 'Settings', label: keepLocal ? 'Allow the model (send text to provider)' : 'Keep in my browser (rules-only)', icon: <ShieldCheck size={15} />, run: () => setKeepLocal((v) => !v) },
+    ...SAMPLES.map((x) => ({ id: `s-${x.id}`, group: 'Samples', label: x.name, icon: <FileText size={15} />, hint: x.hint, run: () => loadSample(x.id) })),
+  ];
+
+  const title = sample ? sample.name : analysedText ? 'Your request' : 'New request';
 
   return (
-    <div className="app">
-      <header className="top">
-        <div>
-          <h1>BriefReady</h1>
-          <p className="tag-line">Turn a vague client request into a brief that shows its proof.</p>
-        </div>
-        <details className="how">
-          <summary>How it works</summary>
-          <ol>
-            <li><b>Paste</b> the client's message.</li>
-            <li><b>Review</b>: every point is Confirmed, Unclear or Missing, with the client's own words as proof. Click anything to trace it.</li>
-            <li><b>Copy</b> the brief and the questions to send. Nothing is invented: unknowns say “To be confirmed”.</li>
-          </ol>
-          <p className="small">The AI only proposes. Code checks every quote against your text and builds the brief from verified quotes.</p>
-        </details>
-      </header>
-
-      <main className="cols">
-        <section className="left" aria-label="Request">
-          <div className="panel sticky">
-            <label htmlFor="req" className="lbl">Paste the client's request</label>
-            <div className="chips" role="group" aria-label="Samples">
-              {SAMPLES.map((s) => (
-                <button key={s.id} className="chip" onClick={() => loadSample(s.id)} title={s.hint}>{s.name}</button>
-              ))}
-            </div>
-            <textarea
-              id="req" value={text} onChange={(e) => setText(e.target.value)} rows={9} maxLength={MAX + 500}
-              placeholder={'Example: “Need a modern website for my shop, quickly. Budget is flexible.”'} spellCheck={false}
-            />
-            <div className="row">
-              <span className={`small ${text.length > MAX ? 'warn-t' : ''}`}>{text.length.toLocaleString()} / {MAX.toLocaleString()}</span>
-              <label className="small inline">Project type{' '}
-                <select value={typeSel} onChange={(e) => changeType(e.target.value as ProjectType | 'auto')}>
-                  <option value="auto">Auto ({TYPE_LABEL[result.projectType]})</option>
-                  <option value="website">Website</option><option value="app">App</option><option value="other">Other</option>
-                </select>
-              </label>
-            </div>
-            <label className="small inline check">
-              <input type="checkbox" checked={keepLocal} onChange={(e) => setKeepLocal(e.target.checked)} />
-              Keep in my browser (rules-only, nothing is sent)
-            </label>
-            <div className="row">
-              <button className={`primary ${dirty ? 'pulse' : ''}`} onClick={() => void run()} disabled={phase === 'rules'}>
-                {phase === 'rules' ? 'Analysing…' : 'Analyse'}
-              </button>
-              <button className="ghost" onClick={() => { abortRef.current?.abort(); setText(''); setProposal(null); setResult(analyze('', null)); setAnalysedText(''); setBanner(null); setEdits({}); setPhase('idle'); }}>Clear</button>
-              <span className="small hint">Ctrl/⌘ + Enter</span>
-            </div>
-            {dirty && <p className="small warn-t">The text changed. Press Analyse to update the review.</p>}
-            <h3 className="lbl">Original, with proof</h3>
-            <p className="small muted">Green = confirmed, amber = unclear. Click a highlight to find its point. Greyed text (chat headers, quoted emails, signatures) was ignored.</p>
-            <Original result={result} original={analysedText} active={active} onPick={onPickOriginal} />
-          </div>
-        </section>
-
-        <section className="right" aria-label="Result" aria-live="polite">
-          {banner && <div className={`banner ${banner.kind}`} role="status">{phase === 'rules' && <span className="spin" aria-hidden />}{banner.msg}</div>}
-
-          {empty ? (
-            <div className="panel empty">
-              <h3>Nothing to review yet</h3>
-              <p>That text has no project details I can find. Try a sample on the left, or paste a real client message.</p>
-            </div>
-          ) : (
-            <>
-              <div className="panel summary">
-                <div className="meter" aria-label={`${ready.settled} of ${ready.total} decisions settled`}>
-                  <div style={{ width: `${ready.pct}%` }} />
+    <>
+      <div className="flex min-h-dvh">
+        <Sidebar
+          view="workspace" samples={SAMPLES.map((x) => ({ id: x.id, name: x.name, active: x.id === sampleId }))}
+          onSample={loadSample} onNew={newRequest} onHow={() => setHowOpen(true)} onProof={() => setProofOpen(true)} onPalette={() => setPaletteOpen(true)} status={status}
+        />
+        <div className="flex-1 min-w-0">
+          <Page
+            crumbs={[{ label: 'Workspace' }, { label: title }]}
+            actions={
+              <>
+                <Button size="sm" className="hidden sm:inline-flex" icon={<ClipboardCopy size={14} />} onClick={() => void copy('Brief', md)}>Copy brief</Button>
+                <Button size="sm" variant="primary" icon={<MessageSquareText size={14} />} onClick={() => void copy('WhatsApp message', wa)}>Copy questions</Button>
+              </>
+            }
+          >
+            <div className="max-w-[1180px] mx-auto px-4 md:px-8 py-6 space-y-5">
+              {hero && sample && (
+                <div className="relative overflow-hidden rounded-2xl border border-line px-6 md:px-9 py-7 bg-[linear-gradient(180deg,#ffffff_0%,#f6f5ff_100%)]">
+                  <button onClick={() => setHero(false)} aria-label="Dismiss" className="absolute right-3 top-3 grid place-items-center size-7 rounded-md text-ink-4 hover:bg-surface-2"><X size={15} /></button>
+                  <h1 className="text-[30px] md:text-[40px] leading-[1.04] font-semibold tracking-[-0.03em] max-w-[680px]">
+                    Vague request in, <span className="text-ink-3">clear brief out.</span>
+                  </h1>
+                  <p className="mt-2.5 text-[15px] md:text-[16px] text-ink-3 max-w-[600px]">
+                    BriefReady quotes the client's own words as proof for every line, and says “To be confirmed” for everything else. The AI only proposes; code checks every quote.
+                  </p>
+                  <div className="mt-4 flex gap-2 flex-wrap">
+                    <Button variant="primary" icon={<Sparkles size={14} />} onClick={newRequest}>Paste your own request</Button>
+                    <Button onClick={() => setHowOpen(true)}>How it works</Button>
+                  </div>
                 </div>
-                <p className="big"><b>{ready.settled}</b> of <b>{ready.total}</b> decisions settled <span className="muted">· {TYPE_LABEL[result.projectType]}</span></p>
-                <p className="chipsrow">
-                  <Pill status="confirmed" /> {result.stats.confirmed}&nbsp;&nbsp;
-                  <Pill status="unclear" /> {result.stats.unclear}&nbsp;&nbsp;
-                  <Pill status="missing" /> {result.stats.missing}
-                </p>
-                {ready.blockers.length > 0
-                  ? <p className="small"><b>Still blocking scope, price or deadline:</b> {ready.blockers.join(', ')}</p>
-                  : <p className="small"><b>No blockers left.</b> The essentials are settled.</p>}
-              </div>
+              )}
 
-              <h2>1 · Review</h2>
-              <Review result={result} activeKey={activeDecision ? `d:${activeDecision}` : null} flash={flash} onPick={(d) => focusDecision(d)} onPickPoint={onPickPoint} />
-
-              <h2>2 · Brief and checklist <span className="small muted">editable</span></h2>
-              <div className="panel">
-                <p className="small muted">Built only from verified quotes. Everything else says “To be confirmed”. Click a label to see its source; edit any value (it is then tagged User-edited).</p>
-                <Brief lines={lines} edits={edits} activeId={activeDecision}
-                  onEdit={(id, v) => setEdits((e) => { const n = { ...e }; if (v === null) delete n[id]; else n[id] = v; return n; })}
-                  onTrace={onTraceLine} />
-                <h4 className="grp plain">Deliverables checklist</h4>
-                <Checklist items={checklist} checks={checks} onToggle={(id, v) => setChecks((c) => ({ ...c, [id]: v }))} />
-                <div className="row actions">
-                  <button className="primary" onClick={() => void copy('Brief', md)}>Copy brief (Markdown)</button>
-                  <button className="ghost" onClick={() => download('project-brief.md', md)}>Download .md</button>
-                  <button className="ghost" onClick={() => void copy('Checklist', checklistOut.map((c) => `${c.done ? '[x]' : '[ ]'} ${c.text}`).join('\n'))}>Copy checklist</button>
+              {banner && (
+                <div role="status" className={cn('flex items-center gap-2 rounded-lg border px-3 py-2 text-[13px]',
+                  banner.kind === 'model' ? 'bg-green-bg border-green-line text-green'
+                    : banner.kind === 'warn' ? 'bg-yellow-bg border-yellow-line text-yellow'
+                      : banner.kind === 'sample' ? 'bg-accent-soft border-accent-line text-[#7a4600]' : 'bg-blue-bg border-blue-line text-blue')}>
+                  {phase === 'rules' && <span className="size-3.5 rounded-full border-2 border-blue-line border-t-blue animate-spin shrink-0" aria-hidden />}
+                  {banner.kind === 'warn' && <TriangleAlert size={14} className="shrink-0" />}
+                  <span>{banner.msg}</span>
                 </div>
-              </div>
+              )}
 
-              <h2>3 · Questions for the client</h2>
-              <div className="panel">
-                <Questions qs={questions} selected={picked} onToggle={(id, v) => setPicked((p) => ({ ...p, [id]: v }))} />
-                {questions.length > 0 && (
-                  <>
-                    <h4 className="grp plain">Message preview <span className="small muted">({chosen.length} questions)</span></h4>
-                    <pre className="msg">{wa}</pre>
-                    <div className="row actions">
-                      <button className="primary" onClick={() => void copy('WhatsApp message', wa)}>Copy for WhatsApp</button>
-                      <button className="ghost" onClick={() => void copy('Email', em)}>Copy as email</button>
+              <div className="grid xl:grid-cols-[minmax(0,1fr)_340px] gap-x-6 gap-y-5">
+                {/* ---------------- the request, as a document */}
+                <Card id="request" className="xl:col-start-1 overflow-hidden scroll-mt-16">
+                  <div className="flex items-center gap-3 px-4 h-14 border-b border-line-subtle">
+                    <Avatar name={sample ? sample.name : 'You'} size={32} square />
+                    <div className="min-w-0">
+                      <div className="font-medium truncate">{title}</div>
+                      <div className="text-[12.5px] text-ink-3 truncate">{sample ? sample.hint : 'The client\'s message, with the proof underlined'}</div>
                     </div>
-                  </>
-                )}
+                    <div className="ml-auto flex items-center gap-2">
+                      <label className="hidden sm:flex items-center gap-1.5 text-[12.5px] text-ink-3">
+                        Type
+                        <select aria-label="Project type" value={typeSel} onChange={(e) => changeType(e.target.value as ProjectType | 'auto')}
+                          className="h-7 rounded-md border border-line bg-canvas px-1.5 text-[13px] text-ink">
+                          <option value="auto">Auto ({TYPE_LABEL[result.projectType]})</option>
+                          <option value="website">Website</option><option value="app">App</option><option value="other">Other</option>
+                        </select>
+                      </label>
+                      {!editing && <Button size="sm" icon={<PencilLine size={13} />} onClick={() => setEditing(true)}>Edit</Button>}
+                    </div>
+                  </div>
+
+                  {editing ? (
+                    <div className="p-4 space-y-3">
+                      <label htmlFor="req" className="text-[13px] font-medium">Paste the client's request</label>
+                      <Textarea id="req" ref={taRef} value={text} onChange={(e) => setText(e.target.value)} rows={9} maxLength={MAX + 500} spellCheck={false}
+                        placeholder="Example: “Need a modern website for my shop, quickly. Budget is flexible.”" />
+                      <div className="flex items-center gap-3 flex-wrap">
+                        <span className={cn('text-[12.5px] tabular-nums', text.length > MAX ? 'text-yellow font-medium' : 'text-ink-4')}>{text.length.toLocaleString()} / {MAX.toLocaleString()}</span>
+                        <label className="flex items-center gap-1.5 text-[12.5px] text-ink-3 cursor-pointer">
+                          <input type="checkbox" className="accent-[#232529]" checked={keepLocal} onChange={(e) => setKeepLocal(e.target.checked)} />
+                          Keep in my browser (rules-only, nothing is sent)
+                        </label>
+                      </div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <Button variant="primary" onClick={() => void run()} disabled={phase === 'rules'} icon={<Play size={13} />}>
+                          {phase === 'rules' ? 'Analysing…' : 'Analyse'}
+                        </Button>
+                        <span className="hidden sm:flex items-center gap-0.5"><Kbd>⌘</Kbd><Kbd>↵</Kbd></span>
+                        {analysedText && <Button variant="ghost" onClick={() => { setText(analysedText); setEditing(false); }}>Cancel</Button>}
+                        {text && <Button variant="ghost" icon={<Trash2 size={13} />} onClick={() => setText('')}>Clear</Button>}
+                        <div className="ml-auto flex flex-wrap gap-1.5">
+                          {SAMPLES.slice(0, 3).map((x) => <button key={x.id} onClick={() => loadSample(x.id)} className="h-6 px-2 rounded-full border border-line bg-surface text-[12px] text-ink-2 hover:bg-surface-2">{x.name}</button>)}
+                        </div>
+                      </div>
+                      {dirty && analysedText && <p className="text-[12.5px] text-yellow">The text changed. Press Analyse to update the review.</p>}
+                    </div>
+                  ) : (
+                    <>
+                      <div className="p-5"><Original result={result} original={analysedText} active={active} onPick={onPickOriginal} /></div>
+                      <div className="flex items-center gap-4 px-5 py-2.5 border-t border-line-subtle bg-surface text-[12.5px] text-ink-3 flex-wrap">
+                        <span className="inline-flex items-center gap-1.5"><span className="inline-block w-4 h-[3px] rounded bg-green-line" />confirmed</span>
+                        <span className="inline-flex items-center gap-1.5"><span className="inline-block w-4 h-[3px] rounded bg-yellow-line" />unclear</span>
+                        <span className="inline-flex items-center gap-1.5"><span className="inline-block w-4 border-t border-dotted border-ink-4" />ignored (chat headers, quoted emails, signatures)</span>
+                        <span className="ml-auto text-ink-4">Click a highlight to find its point</span>
+                      </div>
+                    </>
+                  )}
+                </Card>
+
+                {/* ---------------- right rail: checks */}
+                <aside className="xl:col-start-2 xl:row-start-1 xl:row-span-4 xl:sticky xl:top-4 self-start space-y-4" aria-label="Checks">
+                  <Card className="p-3 space-y-3">
+                    <div className={cn('flex items-start gap-2.5 rounded-lg border px-3 py-2.5', blocked ? 'bg-yellow-bg border-yellow-line text-yellow' : 'bg-green-bg border-green-line text-green')}>
+                      {blocked ? <TriangleAlert size={18} className="mt-0.5 shrink-0" /> : <CheckCircle2 size={18} className="mt-0.5 shrink-0" />}
+                      <div>
+                        <div className="font-semibold text-[15px]">{empty ? 'Nothing to review yet' : blocked ? 'Needs answers' : 'Ready to start'}</div>
+                        <div className="text-[12.5px] opacity-90">{empty ? 'Paste a project request.' : blocked ? `Blocking: ${ready.blockers.join(', ')}` : 'Scope, price and deadline are settled.'}</div>
+                      </div>
+                    </div>
+                    <div>
+                      <div className="flex items-baseline justify-between mb-1.5"><span className="text-[13px] text-ink-2">Decisions settled</span><span className="tabular-nums text-[13px]"><b>{ready.settled}</b><span className="text-ink-4"> / {ready.total}</span></span></div>
+                      <Bar value={ready.total ? ready.settled / ready.total : 0} />
+                    </div>
+                    <ul className="text-[13px] divide-y divide-line-subtle">
+                      <Row label="Confirmed" value={s.confirmed} icon={<CheckCircle2 size={14} className="text-green" />} />
+                      <Row label="Unclear" value={s.unclear} icon={<HelpCircle size={14} className="text-yellow" />} />
+                      <Row label="Missing" value={s.missing} icon={<TriangleAlert size={14} className="text-red" />} />
+                      <Row label="Conflicting answers" value={conflicts} icon={<TriangleAlert size={14} className={conflicts ? 'text-red' : 'text-ink-4'} />} />
+                    </ul>
+                    <div className="rounded-lg bg-surface px-3 py-2.5 text-[12.5px] space-y-1.5">
+                      <div className="flex items-center gap-1.5 font-medium text-ink-2"><ShieldCheck size={14} className="text-green" /> Checked by code, in your browser</div>
+                      {result.mode === 'full' ? (
+                        <p className="text-ink-3">The model proposed <b className="text-ink">{s.proposed}</b> points: {s.passed} passed, {s.corrected} corrected, {s.moved} moved to Unclear, {s.dropped} dropped, {s.rejected} rejected.</p>
+                      ) : (
+                        <p className="text-ink-3">Rules-only: vague words and labelled fields come from fixed lists. No model was used.</p>
+                      )}
+                      <button onClick={() => setProofOpen(true)} className="text-ink underline underline-offset-2 decoration-ink-4 hover:decoration-ink">See what was checked</button>
+                    </div>
+                  </Card>
+
+                  <Card className="p-3 space-y-2">
+                    <SectionTitle>Send to the client</SectionTitle>
+                    <Button variant="primary" className="w-full" icon={<MessageSquareText size={14} />} onClick={() => void copy('WhatsApp message', wa)}>Copy for WhatsApp</Button>
+                    <div className="grid grid-cols-2 gap-2">
+                      <Button icon={<Mail size={14} />} onClick={() => void copy('Email', em)}>Email</Button>
+                      <Button icon={<ClipboardCopy size={14} />} onClick={() => void copy('Brief', md)}>Brief</Button>
+                    </div>
+                    <Button variant="ghost" className="w-full" icon={<Download size={14} />} onClick={() => download('project-brief.md', md)}>Download .md</Button>
+                    <p className="text-[12px] text-ink-4">{chosen.length} question{chosen.length === 1 ? '' : 's'} selected. Nothing is sent automatically.</p>
+                  </Card>
+                </aside>
+
+                {/* ---------------- sections */}
+                <div className="xl:col-start-1 space-y-6">
+                  {empty ? (
+                    <Card><Empty icon={<FileText size={18} />} title="Nothing to review yet"
+                      body="That text has no project details I can find. Try a sample from the sidebar, or paste a real client message."
+                      action={<Button variant="primary" onClick={newRequest}>Paste a request</Button>} /></Card>
+                  ) : (
+                    <>
+                      <section id="review" className="scroll-mt-16">
+                        <SectionTitle>Review</SectionTitle>
+                        <Review result={result} activeKey={activeDecision ? `d:${activeDecision}` : null} flash={flash} onPick={(d) => focusDecision(d)} onPickPoint={onPickPoint} />
+                      </section>
+
+                      <section id="brief" className="scroll-mt-16">
+                        <SectionTitle action={<span className="text-[12px] text-ink-4">Built only from verified quotes. Edit any line.</span>}>Brief and checklist</SectionTitle>
+                        <Card className="overflow-hidden">
+                          <Brief lines={lines} edits={edits} activeId={activeDecision}
+                            onEdit={(id, v) => setEdits((e) => { const n = { ...e }; if (v === null) delete n[id]; else n[id] = v; return n; })}
+                            onTrace={onTraceLine} />
+                          <div className="border-t border-line bg-surface px-4 h-9 flex items-center text-[12px] font-medium uppercase tracking-[0.04em] text-ink-3">Deliverables checklist</div>
+                          <Checklist items={checklist} checks={checks} onToggle={(id, v) => setChecks((c) => ({ ...c, [id]: v }))} />
+                        </Card>
+                      </section>
+
+                      <section id="questions" className="scroll-mt-16">
+                        <SectionTitle>Questions for the client</SectionTitle>
+                        <Card className="overflow-hidden">
+                          <Questions qs={questions} selected={picked} onToggle={(id, v) => setPicked((p) => ({ ...p, [id]: v }))} />
+                          {questions.length > 0 && (
+                            <div className="border-t border-line bg-surface p-4">
+                              <div className="text-[12px] font-medium uppercase tracking-[0.04em] text-ink-3 mb-2">Message preview · {chosen.length} questions</div>
+                              <pre className="msg whitespace-pre-wrap font-sans text-[14px] leading-[21px] rounded-xl rounded-tl-sm border border-green-line bg-green-bg px-4 py-3 max-w-[560px] max-h-[320px] overflow-auto">{wa}</pre>
+                              <div className="mt-3 flex gap-2 flex-wrap">
+                                <Button variant="primary" icon={<MessageSquareText size={14} />} onClick={() => void copy('WhatsApp message', wa)}>Copy for WhatsApp</Button>
+                                <Button icon={<Mail size={14} />} onClick={() => void copy('Email', em)}>Copy as email</Button>
+                              </div>
+                            </div>
+                          )}
+                        </Card>
+                      </section>
+                    </>
+                  )}
+                  <footer className="text-[12.5px] text-ink-4 pb-6 space-y-1">
+                    <p>{keepLocal ? 'In rules-only mode nothing you paste leaves your browser.' : 'Your text is sent to a model provider to be analysed unless you tick “Keep in my browser”. We do not store it.'} Built for the CodeOfDuty Hackathon by team kuchnhipta, with AI coding assistance; all libraries and models are listed in the README.</p>
+                  </footer>
+                </div>
               </div>
+            </div>
+          </Page>
+        </div>
+      </div>
 
-              <details className="panel proofbox">
-                <summary>How was this checked? <span className="small muted">Proof view</span></summary>
-                <Proof result={result} />
-              </details>
-            </>
-          )}
-        </section>
-      </main>
+      <MobileNav items={[
+        { label: 'Request', icon: MOBILE_ICONS.request, to: 'request' }, { label: 'Review', icon: MOBILE_ICONS.review, to: 'review' },
+        { label: 'Brief', icon: MOBILE_ICONS.brief, to: 'brief' }, { label: 'Questions', icon: MOBILE_ICONS.questions, to: 'questions' },
+      ]} />
+      <CommandPalette open={paletteOpen} setOpen={setPaletteOpen} actions={palette} />
+      <Toaster position="bottom-right" toastOptions={{ className: '!rounded-xl !border-line !shadow-[var(--shadow-pop)] !text-[13.5px]' }} />
 
-      <footer>
-        <p>
-          BriefReady · built for the CodeOfDuty Hackathon. {keepLocal ? 'Nothing you paste leaves your browser in rules-only mode.' : 'Your text is sent to a model provider to be analysed unless you tick “Keep in my browser”. We do not store it.'}
-          {' '}Developed with AI assistance (Claude Code); all libraries and models are listed in the README.
-        </p>
-      </footer>
-      {toast && <div className="toast" role="status">{toast}</div>}
-    </div>
+      <Drawer open={proofOpen} onClose={() => setProofOpen(false)} label="How was this checked?" width={600}>
+        <div className="px-5 pt-5 pb-3"><h2 className="text-[17px] font-semibold tracking-[-0.01em]">How was this checked?</h2>
+          <p className="text-[13px] text-ink-3 mt-0.5">The model proposes. Code decides. Here is every proposal and what happened to it.</p></div>
+        <div className="flex-1 overflow-y-auto scrollbar-thin"><Proof result={result} /></div>
+      </Drawer>
+      <Drawer open={howOpen} onClose={() => setHowOpen(false)} label="How it works" width={520}>
+        <div className="px-5 pt-5 pb-6 space-y-4 overflow-y-auto">
+          <h2 className="text-[17px] font-semibold tracking-[-0.01em]">How it works</h2>
+          <ol className="space-y-3 text-[14px]">
+            {[
+              ['Paste', 'the client\'s message: plain text, an email or a copied WhatsApp chat. Chat headers, quoted emails and signatures are ignored.'],
+              ['Review', 'every point is Confirmed, Unclear or Missing. Confirmed and Unclear points carry the client\'s exact words. Click a highlight to find its point, or a point to find its words.'],
+              ['Edit', 'the brief. It contains only verified quotes; everything else says “To be confirmed”. Your edits are tagged User-edited.'],
+              ['Send', 'the questions: copy them as a WhatsApp message or email. Nothing is sent automatically.'],
+            ].map(([h, b], i) => (
+              <li key={h} className="flex gap-3"><span className="grid place-items-center size-6 shrink-0 rounded-full border border-line bg-surface text-[12px] font-medium tabular-nums">{i + 1}</span><span><b>{h}</b> {b}</span></li>
+            ))}
+          </ol>
+          <Card className="p-3 text-[13px] text-ink-2 space-y-2">
+            <div className="font-medium text-ink">The model proposes, code decides</div>
+            <p>The model returns only choices and quote fragments, never prose. Code checks every quote exists in your text, catches negation (“I don't need…”), someone else's price, hedges and conflicting numbers, and builds the brief from templates.</p>
+            <p className="text-ink-3">What code cannot guarantee: a real quote can still carry the wrong label. That is why every point is one click from its source, and you have the final say.</p>
+          </Card>
+          <div className="flex gap-2"><Chip tone="green">Confirmed: stated explicitly</Chip><Chip tone="yellow">Unclear: vague or soft</Chip><Chip tone="red">Missing: not mentioned</Chip></div>
+        </div>
+      </Drawer>
+    </>
+  );
+}
+
+function Row({ label, value, icon }: { label: string; value: number; icon: React.ReactNode }) {
+  return (
+    <li className="flex items-center gap-2 py-1.5"><span className="shrink-0">{icon}</span><span className="text-ink-2">{label}</span><span className="ml-auto tabular-nums font-medium">{value}</span></li>
   );
 }
