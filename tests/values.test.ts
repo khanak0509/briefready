@@ -7,6 +7,8 @@ describe('parseMoney: single amounts', () => {
     ['25000 rupees', 25000, 'INR'],
     ['25000rs final', 25000, 'INR'],
     ['INR 2.5L', 250000, 'INR'],
+    ['Rs.25000', 25000, 'INR'],
+    ['rs500 per page', 500, 'INR'],
     ['₹ 1,00,000', 100000, 'INR'],
     ['₹12,50,000 for the whole app', 1250000, 'INR'],
     ['$500', 500, 'USD'],
@@ -37,6 +39,7 @@ describe('parseMoney: ranges', () => {
     ['₹20,000 to ₹25,000', 20000, 25000],
     ['80k - 1 lakh', 80000, 100000],
     ['500-1k', 500, 1000],
+    ['15000-20000', 15000, 20000],
   ])('%s', (text, amount, hi) => {
     expect(parseMoney(text)).toMatchObject({ amount, hi });
   });
@@ -50,7 +53,7 @@ describe('parseMoney: picks the money, not the other numbers', () => {
     expect(parseMoney('I can do 30k')).toEqual({ amount: 30000, currency: 'unknown' });
   });
   it.each([
-    'budget is flexible', 'budget 25', '5 pages', '200 products', 'launch on 15 Jan 2027', '15-01-2027', 'options 10,12,15', 'B2B portal',
+    'budget is flexible', 'budget 25', '5 pages', '200 products', 'launch on 15 Jan 2027', '15-01-2027', 'options 10,12,15', 'B2B portal', 'call me on 9876543210',
   ])('returns null for "%s"', (text) => {
     expect(parseMoney(text)).toBeNull();
   });
@@ -86,6 +89,7 @@ describe('parseDate: exact dates', () => {
     ['15 Jan’27', { day: 15, month: 1, year: 2027 }],
     ['15 Jan 27', { day: 15, month: 1, year: 2027 }],
     ['15-01-2027', { day: 15, month: 1, year: 2027 }],
+    ['2027-01-15', { day: 15, month: 1, year: 2027 }],
     ['15/01', { day: 15, month: 1 }],
     ['05/03', { day: 5, month: 3 }], // dd/mm: 5 March, not May 3
   ])('%s', (text, want) => {
