@@ -5,6 +5,7 @@ import App from '../src/App';
 import { SAMPLES } from '../src/samples';
 
 beforeEach(() => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   const store = new Map<string, string>();
   vi.stubGlobal('localStorage', {
     getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v),
@@ -16,6 +17,8 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 const textarea = () => screen.getByLabelText(/paste the client/i) as HTMLTextAreaElement;
+const openEditor = () => fireEvent.click(screen.getByRole('button', { name: /^edit$/i }));
+const analyseBtn = () => screen.getByRole('button', { name: /^analyse$/i });
 
 describe('first visit', () => {
   it('shows a full cached sample result immediately, no empty page', () => {
@@ -30,8 +33,9 @@ describe('analyse flow', () => {
   it('falls back to rules-only with a visible reason when the model is unreachable', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('network')));
     render(<App />);
+    openEditor();
     fireEvent.change(textarea(), { target: { value: 'Need a modern website quickly. Budget: ₹20,000' } });
-    fireEvent.click(screen.getByRole('button', { name: /^analyse$/i }));
+    fireEvent.click(analyseBtn());
     await waitFor(() => expect(screen.getByText(/rules-only result/i)).toBeTruthy());
     // rules-only can confirm an explicitly labelled field
     expect(screen.getAllByText(/₹20,000/).length).toBeGreaterThan(0);
@@ -41,31 +45,35 @@ describe('analyse flow', () => {
     const s = SAMPLES[0];
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ proposal: s.proposal, model: 'test', ms: 900, cached: false }) }));
     render(<App />);
+    openEditor();
     fireEvent.change(textarea(), { target: { value: s.text + ' ' } });
-    fireEvent.click(screen.getByRole('button', { name: /^analyse$/i }));
+    fireEvent.click(analyseBtn());
     await waitFor(() => expect(screen.getByText(/model result merged/i)).toBeTruthy());
-    expect(screen.getByText(/proposed/i)).toBeTruthy();
+    expect(screen.getAllByText(/proposed/i).length).toBeGreaterThan(0);
   });
 
   it('keep-in-browser never calls the network', async () => {
     const f = vi.fn();
     vi.stubGlobal('fetch', f);
     render(<App />);
+    openEditor();
     fireEvent.click(screen.getByLabelText(/keep in my browser/i));
     fireEvent.change(textarea(), { target: { value: 'Need a logo for my startup' } });
-    fireEvent.click(screen.getByRole('button', { name: /^analyse$/i }));
+    fireEvent.click(analyseBtn());
     await waitFor(() => expect(screen.getByText(/nothing left your browser/i)).toBeTruthy());
     expect(f).not.toHaveBeenCalled();
   });
 
   it('non-request text shows the friendly empty state, not a crash', async () => {
     render(<App />);
+    openEditor();
     fireEvent.click(screen.getByLabelText(/keep in my browser/i));
     fireEvent.change(textarea(), { target: { value: 'hello there, how are you' } });
-    fireEvent.click(screen.getByRole('button', { name: /^analyse$/i }));
-    await waitFor(() => expect(screen.getByText(/nothing to review yet/i)).toBeTruthy());
+    fireEvent.click(analyseBtn());
+    await waitFor(() => expect(screen.getAllByText(/nothing to review yet/i).length).toBeGreaterThan(0));
+    openEditor();
     fireEvent.change(textarea(), { target: { value: 'hi' } });
-    fireEvent.click(screen.getByRole('button', { name: /^analyse$/i }));
+    fireEvent.click(analyseBtn());
     await waitFor(() => expect(screen.getByText(/paste a client request first/i)).toBeTruthy());
   });
 });
@@ -81,7 +89,7 @@ describe('editing and copying', () => {
   });
   it('copies the WhatsApp message', async () => {
     render(<App />);
-    fireEvent.click(screen.getByRole('button', { name: /copy for whatsapp/i }));
+    fireEvent.click(screen.getAllByRole('button', { name: /copy for whatsapp/i })[0]);
     await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalled());
     const arg = (navigator.clipboard.writeText as ReturnType<typeof vi.fn>).mock.calls[0][0] as string;
     expect(arg).toMatch(/^Hi!/);
@@ -99,8 +107,25 @@ describe('editing and copying', () => {
   it('switching samples works for every sample without errors', () => {
     render(<App />);
     for (const s of SAMPLES) {
-      fireEvent.click(screen.getByRole('button', { name: s.name }));
+      fireEvent.click(screen.getAllByRole('button', { name: s.name })[0]);
       expect(screen.getByText(/decisions settled/i)).toBeTruthy();
     }
+  });
+});
+
+describe('drawers and command palette', () => {
+  it('opens the proof drawer from the sidebar and lists what happened to each proposal', async () => {
+    render(<App />);
+    fireEvent.click(screen.getAllByRole('button', { name: /how was this checked/i })[0]);
+    const dialog = await screen.findByRole('dialog', { name: /how was this checked/i });
+    expect(dialog.textContent).toMatch(/Rejected/);
+    expect(dialog.textContent).toMatch(/not found in the request/i);
+  });
+  it('⌘K opens the palette and a sample can be loaded from it', async () => {
+    render(<App />);
+    fireEvent.keyDown(window, { key: 'k', metaKey: true });
+    const item = await screen.findByText('Contradictory', { selector: '[cmdk-item] span' });
+    fireEvent.click(item);
+    await waitFor(() => expect(screen.getByText(/Cached sample: “Contradictory”/)).toBeTruthy());
   });
 });
