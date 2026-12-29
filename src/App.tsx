@@ -1,5 +1,5 @@
 import {
-  CheckCircle2, ClipboardCopy, Download, FileText, HelpCircle, Mail, MessageSquareText, PencilLine, Play, ShieldCheck, Sparkles, Trash2, TriangleAlert, X,
+  CheckCircle2, ClipboardCopy, Download, FileText, HelpCircle, Info, Mail, MessageSquareText, PencilLine, Play, ShieldCheck, Sparkles, Trash2, TriangleAlert, X,
 } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Toaster, toast } from 'sonner';
@@ -17,6 +17,7 @@ import Original from './ui/Original';
 import type { PaletteAction } from './ui/Palette';
 import { MOBILE_ICONS, MobileNav, Page, Sidebar } from './ui/Shell';
 import { Brief, Checklist, Proof, Questions, Review } from './ui/Sections';
+import TeamDialog from './ui/Team';
 
 // the command palette (and its library) is only downloaded when someone opens it
 const CommandPalette = lazy(() => import('./ui/Palette'));
@@ -49,6 +50,7 @@ export default function App() {
   const [proofOpen, setProofOpen] = useState(false);
   const [howOpen, setHowOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [team, setTeam] = useState<null | 'card' | 'modal'>(null);
   const abortRef = useRef<AbortController | null>(null);
   const scrollOriginal = useRef(false);
   const taRef = useRef<HTMLTextAreaElement>(null);
@@ -130,6 +132,18 @@ export default function App() {
     if (window.matchMedia?.('(max-width: 767px)').matches) setTimeout(() => document.getElementById('review')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
   };
 
+  // first visit only: a small non-blocking card with the team's names (never reopens by itself)
+  useEffect(() => {
+    let seen = false;
+    try { seen = localStorage.getItem('briefready.welcomed') === '1'; } catch { /* storage may be blocked */ }
+    if (seen) return;
+    const t = setTimeout(() => {
+      setTeam((cur) => cur ?? 'card');
+      try { localStorage.setItem('briefready.welcomed', '1'); } catch { /* ignore */ }
+    }, 1200);
+    return () => clearTimeout(t);
+  }, []);
+
   useEffect(() => {
     const h = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPaletteOpen((o) => !o); } };
     window.addEventListener('keydown', h);
@@ -204,6 +218,7 @@ export default function App() {
     { id: 'dl', group: 'Copy', label: 'Download brief (.md)', icon: <Download size={15} />, run: () => download('project-brief.md', md) },
     { id: 'proof', group: 'Help', label: 'How was this checked? (Proof view)', icon: <ShieldCheck size={15} />, run: () => setProofOpen(true) },
     { id: 'how', group: 'Help', label: 'How it works', icon: <HelpCircle size={15} />, run: () => setHowOpen(true) },
+    { id: 'team', group: 'Help', label: 'About the team', icon: <Info size={15} />, run: () => setTeam('modal') },
     { id: 'local', group: 'Settings', label: keepLocal ? 'Allow the model (send text to provider)' : 'Keep in my browser (rules-only)', icon: <ShieldCheck size={15} />, run: () => setKeepLocal((v) => !v) },
     ...SAMPLES.map((x) => ({ id: `s-${x.id}`, group: 'Samples', label: x.name, icon: <FileText size={15} />, hint: x.hint, run: () => loadSample(x.id) })),
   ];
@@ -215,13 +230,14 @@ export default function App() {
       <div className="flex min-h-dvh">
         <Sidebar
           view="workspace" samples={SAMPLES.map((x) => ({ id: x.id, name: x.name, active: x.id === sampleId }))}
-          onSample={loadSample} onNew={newRequest} onHow={() => setHowOpen(true)} onProof={() => setProofOpen(true)} onPalette={() => setPaletteOpen(true)} status={status}
+          onSample={loadSample} onNew={newRequest} onHow={() => setHowOpen(true)} onProof={() => setProofOpen(true)} onPalette={() => setPaletteOpen(true)} onTeam={() => setTeam('modal')} status={status}
         />
         <div className="flex-1 min-w-0">
           <Page
             crumbs={[{ label: 'Workspace' }, { label: title }]}
             actions={
               <>
+                <button onClick={() => setTeam('modal')} aria-label="About the team" className="md:hidden grid place-items-center size-8 rounded-lg text-ink-3 hover:bg-surface-2"><Info size={16} /></button>
                 <Button size="sm" className="hidden sm:inline-flex" disabled={nothing || loading} icon={<ClipboardCopy size={14} />} onClick={() => void copy('Brief', md)}>Copy brief</Button>
                 <Button size="sm" variant="primary" disabled={nothing || loading} icon={<MessageSquareText size={14} />} onClick={() => void copy('WhatsApp message', wa)}>Copy questions</Button>
               </>
@@ -445,7 +461,7 @@ export default function App() {
                     </>
                   )}
                   <footer className="text-[12.5px] text-ink-4 pb-6 space-y-1">
-                    <p>{keepLocal ? 'In rules-only mode nothing you paste leaves your browser.' : 'Your text is sent to a model provider to be analysed unless you tick “Keep in my browser”. We do not store it.'} Built for the CodeOfDuty Hackathon by team kuchnhipta, with AI coding assistance; all libraries and models are listed in the README.</p>
+                    <p>{keepLocal ? 'In rules-only mode nothing you paste leaves your browser.' : 'Your text is sent to a model provider to be analysed unless you tick “Keep in my browser”. We do not store it.'} Built for the CodeOfDuty Hackathon by <button onClick={() => setTeam('modal')} className="underline underline-offset-2 decoration-ink-4 hover:text-ink">team kuchnhipta</button>, with AI coding assistance; all libraries and models are listed in the README.</p>
                   </footer>
                 </div>
               </div>
@@ -460,6 +476,8 @@ export default function App() {
       ]} />
       {paletteOpen && <Suspense fallback={null}><CommandPalette setOpen={setPaletteOpen} actions={palette} /></Suspense>}
       <Toaster position="bottom-right" toastOptions={{ className: '!rounded-xl !border-line !shadow-[var(--shadow-pop)] !text-[13.5px]' }} />
+
+      {team && <TeamDialog modal={team === 'modal'} onClose={() => setTeam(null)} />}
 
       <Drawer open={proofOpen} onClose={() => setProofOpen(false)} label="How was this checked?" width={600}>
         <div className="px-5 pt-5 pb-3"><h2 className="text-[17px] font-semibold tracking-[-0.01em]">How was this checked?</h2>
