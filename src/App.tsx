@@ -107,11 +107,12 @@ export default function App() {
       setProposal(reply.proposal);
       setResult(analyze(t, reply.proposal, { projectType: effectiveType }));
       setPhase('done');
+      showResultOnPhone();
       setBanner({ kind: 'model', msg: `Model result merged (${(reply.ms / 1000).toFixed(1)} s${reply.cached ? ', cached' : ''}). Every quote was checked against your text.${over}` });
     } catch (e) {
       if (abortRef.current !== ctl) return;
       const code = e instanceof ApiError ? e.code : 'provider';
-      setPhase('failed');
+      setPhase('failed'); showResultOnPhone();
       setBanner({ kind: 'warn', msg: `${API_MESSAGES[code] ?? 'The model is unavailable'}, so this is the rules-only result: vague words, labelled fields and the checklist. Features and responsibilities need the model.${over}` });
     } finally { clearTimeout(timer); }
   }, [text, keepLocal, effectiveType]);
@@ -121,6 +122,10 @@ export default function App() {
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
   }, [run]);
+
+  const showResultOnPhone = () => {
+    if (window.matchMedia?.('(max-width: 767px)').matches) setTimeout(() => document.getElementById('review')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
+  };
 
   const loadSample = (id: string) => {
     const s = SAMPLES.find((x) => x.id === id)!;
