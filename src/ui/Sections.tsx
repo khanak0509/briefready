@@ -206,7 +206,7 @@ export function Questions({ qs, selected, onToggle }: { qs: Question[]; selected
                 n++;
                 const on = selected[x.decisionId] ?? x.priority <= 2;
                 return (
-                  <label key={x.decisionId} className={cn('flex gap-3 px-4 py-3 cursor-pointer hover:bg-surface transition-opacity', !on && 'opacity-50')}>
+                  <label key={x.decisionId} className={cn('flex gap-3 px-4 py-3 cursor-pointer hover:bg-surface', !on && 'text-ink-3')}>
                     <input type="checkbox" className="mt-[5px] accent-[#232529]" checked={on} onChange={(e) => onToggle(x.decisionId, e.target.checked)} />
                     <span className="min-w-0">
                       <span className="text-ink-4 tabular-nums mr-1.5">{n}.</span>{x.text}
