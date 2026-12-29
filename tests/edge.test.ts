@@ -139,3 +139,24 @@ describe('approximate numbers are never Confirmed', () => {
     expect(dec(r, 'page_count').status).toBe('confirmed');
   });
 });
+
+describe('rules-only mode confirms only explicitly labelled fields', () => {
+  const dec2 = (r: ReturnType<typeof analyze>, id: string) => r.decisions.find((d) => d.id === id)!;
+  it('at the start of a line', () => {
+    const r = analyze('Need a logo\nBudget: ₹8,000\nDeadline: 20 January 2027', null);
+    expect(dec2(r, 'budget').status).toBe('confirmed');
+    expect(dec2(r, 'deadline').status).toBe('confirmed');
+  });
+  it('inline, after a full stop', () => {
+    const r = analyze('Need a logo for my cafe. Budget: ₹8,000. Deadline: 20 January 2027.', null);
+    expect(dec2(r, 'budget').status).toBe('confirmed');
+    expect(r.points.find((p) => p.decisionId === 'budget')!.value!.raw).toBe('₹8,000');
+    expect(dec2(r, 'deadline').status).toBe('confirmed');
+    expect(r.points.find((p) => p.decisionId === 'deadline')!.value!.raw).toBe('20 January 2027');
+  });
+  it('a label without a usable value stays Unclear, and loose numbers are never confirmed', () => {
+    const r = analyze('Deadline: soon. We have maybe 5k to spend.', null);
+    expect(dec2(r, 'deadline').status).toBe('unclear');
+    expect(dec2(r, 'budget').status).toBe('unclear');
+  });
+});

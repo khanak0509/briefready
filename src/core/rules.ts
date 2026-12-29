@@ -58,7 +58,8 @@ export function maskNoise(text: string): { masked: string; ignored: Range[] } {
 const MONEY_RE = /(?:₹|rs\.?|inr|\$)\s*\d[\d,]*(?:\.\d+)?\s*(?:k|lakhs?|lacs?|l|cr|crores?)?(?:\s*\/-)?|\b\d[\d,]*(?:\.\d+)?\s*(?:k|lakhs?|lacs?|crores?|hazaar|hazar|thousand)\b(?:\s*(?:rs|rupees|inr))?/giu;
 const MON = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
 const DATE_RE = new RegExp(`\\b\\d{1,2}(?:st|nd|rd|th)?\\s*(?:of\\s+)?${MON}\\b(?:[\\s,'’]*\\d{2,4})?|\\b${MON}\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?\\b|\\b\\d{1,2}[/.-]\\d{1,2}(?:[/.-]\\d{2,4})?\\b`, 'giu');
-const LABELLED = /^[ \t]*(budget|deadline|due date|due|timeline|pages?|platform)[ \t]*[:=–-][ \t]*(.+?)[ \t]*$/gim;
+// "Budget: ₹8,000" at the start of a line OR after a full stop, semicolon or comma (people write it inline)
+const LABELLED = /(?:^|[.;,!?]\s+)(budget|deadline|due date|due|timeline)[ \t]*[:=–-][ \t]*([^\n;]+?)(?=[.,]?\s*(?:$|\n|;)|\.\s|,\s+[a-z]+[ \t]*[:=])/gimd;
 
 export interface RuleHit { point: Point }
 
@@ -96,21 +97,20 @@ export function ruleScan(source: string, segs: Range[], opts: { numbers: boolean
   }
 
   // 2. explicitly labelled fields: the only things rules alone may confirm
-  LABELLED.lastIndex = 0;
-  let lm: RegExpExecArray | null;
-  while ((lm = LABELLED.exec(source))) {
+  for (const lm of source.matchAll(LABELLED)) {
     const label = lm[1].toLowerCase();
-    const valStart = lm.index + lm[0].indexOf(lm[2], lm[1].length);
-    const range = { start: valStart, end: valStart + lm[2].length };
+    const [vs, ve] = (lm as RegExpMatchArray & { indices: [number, number][] }).indices[2];
+    const range = { start: vs, end: ve };
+    const raw = source.slice(vs, ve);
     if (/budget/.test(label)) {
-      const ok = !!parseMoney(lm[2]);
+      const ok = !!parseMoney(raw);
       out.push(mk(source, 'budget', 'budget', range, ok ? 'confirmed' : 'unclear',
-        ok ? [] : ['a budget label without a readable amount'], [], { type: 'money', raw: lm[2] }));
-    } else if (/deadline|due|timeline/.test(label)) {
-      const d = parseDate(lm[2]);
+        ok ? [] : ['a budget label without a readable amount'], [], { type: 'money', raw }));
+    } else {
+      const d = parseDate(raw);
       const ok = !!d && !d.relative;
       out.push(mk(source, 'date', 'deadline', range, ok ? 'confirmed' : 'unclear',
-        ok ? [] : ['a deadline label without an exact date'], [], { type: 'date', raw: lm[2] }));
+        ok ? [] : ['a deadline label without an exact date'], [], { type: 'date', raw }));
     }
   }
 
