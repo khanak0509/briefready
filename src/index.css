@@ -7,9 +7,9 @@
   /* text, darkest to lightest */
   --color-ink: #1c1d1f;
   --color-ink-2: #505967;
-  --color-ink-3: #6f7988;
-  --color-ink-4: #8f99a8;
-  --color-placeholder: #a4adba;
+  --color-ink-3: #5d6776;
+  --color-ink-4: #626c7b;
+  --color-placeholder: #687282;
 
   /* lines and surfaces */
   --color-line: #e4e7ec;
@@ -31,7 +31,7 @@
   /* status tones: text / background / border */
   --color-green: #095a39;   --color-green-bg: #e9f7ef;   --color-green-line: #b9e4cb;
   --color-red: #b42318;     --color-red-bg: #fdecea;     --color-red-line: #f5c2bd;
-  --color-yellow: #8a6100;  --color-yellow-bg: #fdf6d8;  --color-yellow-line: #f0dc93;
+  --color-yellow: #7a5500;  --color-yellow-bg: #fdf6d8;  --color-yellow-line: #f0dc93;
   --color-blue: #1d4ed8;    --color-blue-bg: #e8efff;    --color-blue-line: #bfd0fb;
   --color-purple: #6d28d9;  --color-purple-bg: #f1ebff;  --color-purple-line: #d6c6fb;
 
@@ -79,6 +79,7 @@
   input, textarea, select, button { font: inherit; letter-spacing: inherit; }
   button { cursor: pointer; }
   q { quotes: "“" "”"; }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 }
 
 @layer components {

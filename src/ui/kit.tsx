@@ -93,7 +93,7 @@ export function Card({ className, children, id }: { className?: string; children
 export function SectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex items-center justify-between mb-2">
-      <h3 className="text-[12px] font-medium uppercase tracking-[0.04em] text-ink-3">{children}</h3>
+      <h2 className="text-[12px] font-medium uppercase tracking-[0.04em] text-ink-3">{children}</h2>
       {action}
     </div>
   );
@@ -114,7 +114,8 @@ export function Empty({ icon, title, body, action }: { icon?: ReactNode; title: 
   );
 }
 
-const AVATAR_TONES = ['#f97316', '#8b5cf6', '#0ea5e9', '#10b981', '#ef4444', '#eab308', '#ec4899', '#6366f1'];
+// darker than the original kit so the white initials meet 4.5:1 contrast
+const AVATAR_TONES = ['#c2410c', '#6d28d9', '#0369a1', '#047857', '#b91c1c', '#a16207', '#be185d', '#4338ca'];
 export function Avatar({ name, size = 20, square = false }: { name: string; size?: number; square?: boolean }) {
   const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('');
   const tone = AVATAR_TONES[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % AVATAR_TONES.length];
