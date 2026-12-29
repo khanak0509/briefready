@@ -2,7 +2,7 @@
 import { clsx, type ClassValue } from 'clsx';
 import { AnimatePresence, motion } from 'motion/react';
 import { X } from 'lucide-react';
-import { forwardRef, useEffect, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
+import { forwardRef, useEffect, useLayoutEffect, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react';
 import { twMerge } from 'tailwind-merge';
 
 export function cn(...inputs: ClassValue[]) {
@@ -186,5 +186,24 @@ export function Tabs<T extends string>({ value, onChange, items }: { value: T; o
         </button>
       ))}
     </div>
+  );
+}
+
+/** A text field that grows to fit its content, so long values are never cut off. Enter does not add a new line. */
+export function AutoText({ value, onChange, className, ...rest }: Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'onChange' | 'value'> & { value: string; onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => void }) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = '0px';
+    el.style.height = `${el.scrollHeight + 2}px`;
+  }, [value]);
+  return (
+    <textarea
+      ref={ref} rows={1} value={value} onChange={onChange}
+      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLTextAreaElement).blur(); } }}
+      className={cn('block w-full min-h-8 rounded-lg border border-line bg-canvas px-2.5 py-[5px] text-[14px] leading-[20px] placeholder:text-placeholder shadow-xs outline-none transition-colors focus:border-accent-line focus:ring-2 focus:ring-accent-soft resize-none overflow-hidden', className)}
+      {...rest}
+    />
   );
 }

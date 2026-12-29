@@ -4,7 +4,7 @@ import { decisionById } from '../core/checklist';
 import type { BriefLine, CheckItem, Question } from '../core/compose';
 import { TBC } from '../core/compose';
 import type { AnalysisResult, DecisionResult, Point, ProofEntry } from '../core/types';
-import { Card, Chip, Input, Stat, cn, type Tone } from './kit';
+import { AutoText, Card, Chip, Stat, cn, type Tone } from './kit';
 
 export const STATUS_TONE: Record<string, Tone> = { confirmed: 'green', unclear: 'yellow', missing: 'red' };
 const STATUS_LABEL: Record<string, string> = { confirmed: 'Confirmed', unclear: 'Unclear', missing: 'Missing' };
@@ -144,7 +144,7 @@ export function Brief({ lines, edits, onEdit, onTrace, activeId }: {
                 <div role="listitem" key={l.decisionId} className={cn('grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)_auto] gap-x-3 gap-y-1 items-center px-4 py-2', activeId === l.decisionId && 'bg-accent-soft/50')}>
                   <button onClick={() => onTrace(l)} title={l.status === 'missing' ? 'Not in the request' : 'Show where this came from'} className="trace text-left text-[13.5px] font-medium text-ink-2 hover:text-ink underline decoration-dotted decoration-ink-4 underline-offset-4">{l.label}</button>
                   <div className="min-w-0">
-                    <Input aria-label={l.label} value={value} onChange={(e) => onEdit(l.decisionId, e.target.value)}
+                    <AutoText aria-label={l.label} value={value} onChange={(e) => onEdit(l.decisionId, e.target.value)}
                       className={cn(tbc && 'italic text-yellow bg-yellow-bg/40 border-yellow-line/60')} />
                     {!edited && l.status === 'unclear' && l.quote && (
                       <p className="mt-1 text-[12px] text-yellow">unclear: <q>{l.quote.length > 90 ? l.quote.slice(0, 89) + '…' : l.quote}</q></p>
