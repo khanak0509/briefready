@@ -34,11 +34,13 @@ interface Props {
   original: string;
   active: string[];
   onPick: (pointIds: string[], cueDecision: string | null) => void;
+  plain?: boolean; // while the model is still working: show the text without half-baked highlights
 }
 
-export default function Original({ result, original, active, onPick }: Props) {
+export default function Original({ result, original, active, onPick, plain }: Props) {
   const segs = useMemo(() => buildSegments(result), [result]);
   const activeSet = new Set(active);
+  if (plain) return <div className="original doc" aria-label="Original request">{original}</div>;
   return (
     <div className="original doc" aria-label="Original request with highlights" tabIndex={0}>
       {segs.map((s) => {
