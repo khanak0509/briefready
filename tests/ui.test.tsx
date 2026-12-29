@@ -191,6 +191,15 @@ describe('team credit', () => {
     expect(screen.queryByRole('dialog', { name: /team kuchnhipta/i })).toBeNull();
     vi.useRealTimers();
   });
+  it('does not interrupt someone who has already started using the app', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: vi.fn(), removeItem: vi.fn(), clear: vi.fn() });
+    render(<App />);
+    fireEvent.pointerDown(window);
+    await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+    expect(screen.queryByRole('dialog', { name: /team kuchnhipta/i })).toBeNull();
+    vi.useRealTimers();
+  });
   it('can be reopened on purpose from the sidebar as a modal', () => {
     render(<App />);
     fireEvent.click(screen.getAllByRole('button', { name: /about the team/i })[0]);
