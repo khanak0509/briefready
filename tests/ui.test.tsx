@@ -218,3 +218,13 @@ describe('team credit', () => {
     expect(screen.getByRole('dialog', { name: /team kuchnhipta/i }).getAttribute('aria-modal')).toBe('true');
   });
 });
+
+describe('failure containment', () => {
+  it('a broken piece shows a message instead of blanking the app', async () => {
+    const { default: EB } = await import('../src/ui/ErrorBoundary');
+    const Boom = () => { throw new Error('chunk failed'); };
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(<EB fallback={(reset) => <button onClick={reset}>Try again</button>}><Boom /></EB>);
+    expect(screen.getByRole('button', { name: /try again/i })).toBeTruthy();
+  });
+});
