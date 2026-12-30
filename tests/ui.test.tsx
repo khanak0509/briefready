@@ -379,3 +379,15 @@ describe('keyboard and small polish (from the UX test)', () => {
     expect(initials.some((t) => /[^\p{L}\p{N}]/u.test(t ?? ''))).toBe(false);
   });
 });
+
+
+describe('team dialog', () => {
+  it('the repository name in the team dialog is a link to GitHub, opened in a new tab', () => {
+    render(<App />);
+    fireEvent.click(screen.getAllByRole('button', { name: /about the team/i })[0]);
+    const link = screen.getByRole('link', { name: /khanak0509\/briefready/i });
+    expect(link.getAttribute('href')).toBe('https://github.com/khanak0509/briefready');
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.getAttribute('rel')).toMatch(/noopener/);
+  });
+});

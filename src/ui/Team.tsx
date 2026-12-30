@@ -68,7 +68,7 @@ export default function TeamDialog({ modal, onClose }: { modal: boolean; onClose
       </p>
       <div className="flex items-center gap-2 px-4 py-4">
         <Button ref={btn} variant="primary" onClick={onClose}>Close</Button>
-        <span className="ml-auto inline-flex items-center gap-1.5 text-[12px] text-ink-4"><GitBranch size={13} />khanak0509/briefready</span>
+        <a href="https://github.com/khanak0509/briefready" target="_blank" rel="noopener noreferrer" className="ml-auto inline-flex items-center gap-1.5 text-[12px] text-ink-3 hover:text-ink underline underline-offset-2 decoration-ink-4 hover:decoration-ink"><GitBranch size={13} />khanak0509/briefready</a>
       </div>
     </div>
   ) : (
