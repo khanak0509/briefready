@@ -80,7 +80,7 @@ export const DECISIONS: DecisionDef[] = [
     ],
     "minCueHits": 1,
     "question": "What budget do you have in mind for this?",
-    "unclearQuestion": "You mentioned “{quote}”. Is that the total budget for this project?",
+    "unclearQuestion": "You wrote “{quote}”. What is the exact amount, and is it a firm limit or can it stretch (by how much)?",
     "options": [
       "Under ₹10,000",
       "₹10,000–25,000",

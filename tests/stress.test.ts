@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { analyze } from '../src/core/verify';
+import { buildQuestions } from '../src/core/compose';
 import { parseDate } from '../src/core/values';
 import { item, proposal } from './helpers';
 
@@ -103,5 +104,35 @@ describe('a doubt about the next item does not hedge this one', () => {
       const r = analyze(t, proposal('website', [item('i1', 'feature', 'confirmed', 'features', ['a blog section'])]));
       expect(status(r, 'features').status, t).toBe('unclear');
     }
+  });
+});
+
+describe('question wording fits what the client already said', () => {
+  const ask = (type: 'app' | 'website', text: string, items: ReturnType<typeof item>[]) => buildQuestions(analyze(text, proposal(type, items)));
+  it('an unclear budget asks for the exact amount and the stretch, with no stock ranges', () => {
+    const q = ask('app', 'We run a small yoga studio and we need an app for bookings. Our budget is around 60k but can stretch a bit. Android first please.', [
+      item('i1', 'budget', 'unclear', 'budget', ['Our budget is around 60k but can stretch a bit'], { value: ['money', '60k'] })]).find((x) => x.decisionId === 'budget')!;
+    expect(q.text).toMatch(/exact amount/);
+    expect(q.text).toMatch(/stretch/);
+    expect(q.options).toEqual([]);
+  });
+  it('a missing budget still offers the ranges', () => {
+    const q = ask('app', 'We need an app.', [item('i1', 'deliverable', 'confirmed', 'deliverable', ['We need an app'])]).find((x) => x.decisionId === 'budget')!;
+    expect(q.options.length).toBeGreaterThan(0);
+  });
+  it('an unclear deadline does not offer "within 1 week"', () => {
+    const q = ask('app', 'We run a small yoga studio and we need an app for bookings. We want it before our anniversary in March. Android first please.', [
+      item('i1', 'date', 'unclear', 'deadline', ['before our anniversary in March'], { value: ['date', 'March'] })]).find((x) => x.decisionId === 'deadline')!;
+    expect(q.options).toEqual([]);
+  });
+  it('an app is never asked about pages, sites or pay on delivery', () => {
+    const qs = ask('app', 'We need an app.', [item('i1', 'deliverable', 'confirmed', 'deliverable', ['We need an app'])]);
+    const all = qs.map((x) => `${x.text} ${x.options.join(' ')}`).join('\n');
+    expect(all).not.toMatch(/each page|on the site|pay on delivery/i);
+    expect(qs.find((x) => x.decisionId === 'online_payments')!.text).toMatch(/inside the app/);
+  });
+  it('a website keeps the website wording', () => {
+    const qs = ask('website', 'We need a site.', [item('i1', 'deliverable', 'confirmed', 'deliverable', ['We need a site'])]);
+    expect(qs.find((x) => x.decisionId === 'content_text')!.text).toMatch(/each page/);
   });
 });

@@ -93,11 +93,28 @@ export interface Question {
 }
 const GROUP = { 1: 'first', 2: 'also', 3: 'nice' } as const;
 
+// Questions that say "page" or "site" are wrong for an app, and a stock list of answers is wrong once the client has
+// given a number or a date of their own: it is the exact value that is missing, not a range to pick from.
+const APP_WORDING: Record<string, { question: string; unclearQuestion: string; options?: string[] }> = {
+  content_text: {
+    question: 'Who will write the text and button labels inside the app?',
+    unclearQuestion: 'You mentioned “{quote}”. Who will write and supply the final text for the app?',
+  },
+  online_payments: {
+    question: 'Should users be able to pay inside the app (for example for bookings or orders), or not?',
+    unclearQuestion: 'You wrote “{quote}”. Should users be able to pay inside the app?',
+    options: ['No payments in the app', 'Pay inside the app (cards / UPI)', 'Pay in person or offline'],
+  },
+};
+const OWN_VALUE_ONLY = new Set(['budget', 'deadline', 'page_count']);
+
 export function buildQuestions(r: AnalysisResult): Question[] {
   const out: Question[] = [];
   for (const d of r.decisions) {
     if (d.status === 'confirmed') continue;
-    const def = decisionById(d.id)!;
+    const base = decisionById(d.id)!;
+    const app = r.projectType === 'app' ? APP_WORDING[d.id] : undefined;
+    const def = app ? { ...base, ...app, options: app.options ?? base.options } : base;
     const pts = pointsOf(r, d);
     let text = def.question;
     if (d.status === 'unclear') {
@@ -110,7 +127,7 @@ export function buildQuestions(r: AnalysisResult): Question[] {
       }
     }
     out.push({
-      decisionId: d.id, title: def.title, text, options: def.options, priority: def.priority,
+      decisionId: d.id, title: def.title, text, options: d.status === 'unclear' && OWN_VALUE_ONLY.has(d.id) ? [] : def.options, priority: def.priority,
       group: GROUP[def.priority], kind: d.status === 'unclear' ? 'unclear' : 'missing', why: def.why,
     });
   }
