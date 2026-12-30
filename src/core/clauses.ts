@@ -1,11 +1,18 @@
 import type { Range } from './types';
 
-// Split into sentences and clauses so a context cue only affects the words it sits next to.
+// Split the request into clauses, so a context cue only affects the words it sits next to. "No blog but a contact form"
+// is two clauses: the "no" must not reach the form. Everything in context.ts works inside one clause (clauseAt).
+// Also used by verify.ts (how many clauses a quote touches, the snippet shown for a cue) and rules.ts (via context.ts).
+// Pure regex, no grammar: the list below grew one real message at a time. The whole table of cases is pinned by
+// tests/context.test.ts, 'clause splitting'. A new separator needs a row there, and a "must not split" row beside it.
+// The last pattern is the comma: it splits only when a new statement clearly starts after it. "no blog, chat or login"
+// stays one clause, because findNegation needs the whole list to see that the "no" covers all three; "No login, budget
+// 20k" splits.
 const BOUNDARY = new RegExp(
   [
     '\\n\\s*[-*•]\\s+', // a new bullet
     '\\s*•\\s*', // bullets pasted on one line. " - " is left alone: "Blog - not needed" is one thought
-    '[!?;\\n]',
+    '[!?;\\n।]',
     // a full stop, unless it belongs to an abbreviation ("Rs. 25,000", "No. 5")
     '(?<!\\b(?:rs|mr|mrs|dr|approx|etc|vs|e\\.g|i\\.e|st))\\.(?=\\s|$)(?<!\\bno\\.(?=\\s*\\d))',
     '\\s+(?:but|however|although|though|whereas|while|lekin|magar)\\s+',
@@ -26,6 +33,10 @@ function listMarkers(source: string): Range[] {
   return found.length > 1 ? found : [];
 }
 
+/**
+ * The clauses of `source` as ranges, in order, not overlapping. The separators ("but", ".", "1)") belong to no clause,
+ * so there are gaps between ranges. Offsets are into `source` itself, nothing is trimmed or shifted.
+ */
 export function segments(source: string): Range[] {
   const cuts = listMarkers(source);
   for (const m of source.matchAll(BOUNDARY)) cuts.push({ start: m.index, end: m.index + m[0].length });
@@ -42,7 +53,8 @@ export function segments(source: string): Range[] {
 }
 
 export function clauseAt(segs: Range[], index: number): Range {
-  // an index on a separator ("but", "1)") belongs to the clause that follows it
+  // An index on a separator ("but", "1)") belongs to the clause that follows it. Past the last clause: the last one.
+  // Pinned by tests/context.test.ts, 'a position on the word "but" belongs to the clause after it'.
   for (const s of segs) if (index <= s.end) return s;
   return segs[segs.length - 1] ?? { start: 0, end: 0 };
 }

@@ -1,8 +1,14 @@
-// Read amounts, numbers and dates the way Indian clients write them.
-// Used to (a) check a stated value, (b) compare two values for conflicts, (c) sort. Never to invent.
+// Read amounts, numbers and dates the way Indian clients write them: "25k", "1,00,000", "dedh lakh", "20-25k",
+// "15/01", "10 tarikh", "२० फरवरी".
+// Used by verify.ts to (a) check that a value the model states is readable, (b) compare two values for conflicts
+// (canonical), (c) decide whether a quote holds what a decision needs (satisfies), and by rules.ts for labelled fields.
+// The rule throughout: when it is not sure it returns null, and null means Unclear plus a question, never a guess.
+// "budget 25" could be 25 or 25k, so it is not money. "01/25" could be dd/mm or mm/dd, so it is not a date.
+// Pinned by tests/values.test.ts and tests/edge.test.ts ('values: the way Indian clients write them').
 
 import { RELATIVE_DATE_RE } from './lexicon';
 
+// `hi` is set for a range ("15-20k"); amount is then the low end. `currency` is read but nothing compares it yet.
 export interface Money { amount: number; hi?: number; currency: 'INR' | 'USD' | 'unknown' }
 // endDay/endMonth are only set for ranges such as "10-15 Jan"
 export interface DateVal { day?: number; month?: number; year?: number; endDay?: number; endMonth?: number; relative?: boolean }
@@ -12,7 +18,7 @@ const MULT: Record<string, number> = {
   hundred: 1e2, sau: 1e2, thousand: 1e3, hazaar: 1e3, hazar: 1e3, hajaar: 1e3, hajar: 1e3,
   lac: 1e5, lacs: 1e5, lakh: 1e5, lakhs: 1e5, crore: 1e7, crores: 1e7, million: 1e6,
 };
-// Longest first, so "lakhs" is not read as "lakh" + "s".
+// Longest first, so "lakhs" is not read as "lakh" + "s". k, l, cr and m are only valid right after digits (see AMOUNT).
 const LONG_MULT = 'hundred|sau|thousand|hazaar|hazar|hajaar|hajar|lakhs?|lacs?|crores?|million';
 
 const ONES: Record<string, number> = {
@@ -32,7 +38,8 @@ const WORDS: Record<string, number> = {
 };
 const alt = (o: Record<string, number>, skip = '') =>
   Object.keys(o).filter((w) => w !== skip).sort((x, y) => y.length - x.length).join('|');
-// "do" is also English, so it is matched separately: "I can do 30k" must not turn into 2.
+// "do" is also English, so it is matched separately: "I can do 30k" must not turn into 2 (tests/values.test.ts,
+// 'does not read the English "do" as two'). The lookbehind skips "do" after words like can, will, to, I, we.
 const WORD_NUM =
   `(?:(?:${alt(TENS)})[\\s-]+(?:${alt(ONES)})|saa?dhe\\s+(?:${alt(WORDS)})|half\\s+an?|(?<!\\b(?:can|could|will|would|should|must|to|i|we|you|please|pls)\\s+)do|(?:${alt(WORDS, 'do')}))(?:\\s+and\\s+a\\s+half)?`;
 
@@ -48,10 +55,17 @@ function wordValue(w: string): number {
 const DIGITS = '(?:\\d{1,3}(?:,\\d{2,3})*,\\d{3}|\\d+)(?:\\.\\d+)?';
 const CUR_PRE = '(?:₹|\\brs\\.?|\\binr|\\$|\\busd)';
 const CUR_POST = '(?:\\/-|rs\\b|rupees?\\b|rupa(?:y|iy)[ae]\\b|inr\\b|usd\\b|dollars?\\b)';
+// One amount, as a regex with six groups. The numbers are the ones readAmounts uses:
+//   1 currency prefix (₹, Rs., $)    2 digits    3 multiplier after digits (k, lakh, cr)
+//   4 number in words ("twenty five", "dedh")    5 multiplier after words ("dedh lakh")
+//   6 currency suffix ("/-", "rupees")
+// The lookbehind and lookahead keep it from biting into a longer token: no match inside "abc25" or "25abc".
+// Phone numbers and bare numbers that are not money are filtered afterwards by isBareAmount.
 const AMOUNT =
   `(${CUR_PRE}\\s*)?(?:(?:(?<=${CUR_PRE}\\s*)|(?<![a-z\\d.,]))(${DIGITS})(?:\\s*(${LONG_MULT}|k|cr|l|m))?|\\b(${WORD_NUM}|an?(?=\\s+(?:${LONG_MULT})))(?:[\\s-]+(${LONG_MULT}))?)` +
   `(?=\\s*${CUR_POST}|(?![a-z\\d]|[.,]\\d))(\\s*${CUR_POST})?`;
 
+// `marked` = the text itself says it is money (a multiplier, a currency sign or word); a bare "15000" is not marked.
 interface Amount { base: number; mult: number; start: number; end: number; marked: boolean; prefixed: boolean; word: boolean }
 
 function readAmounts(s: string): Amount[] {
@@ -74,9 +88,15 @@ function readAmounts(s: string): Amount[] {
   return out;
 }
 
+// A number followed by one of these is counting something, not paying: "5 pages", "3 rounds", "30%". Also used to
+// keep a day-and-month from swallowing a count ("15 Jan 30 products").
 const UNIT = '(?:-?\\s*(?:pages?|screens?|sections?|days?|weeks?|months?|years?|hours?|hrs?|mins?|minutes?|products?|users?|items?|photos?|images?|people|rounds?|revisions?|words?|din|hafte|mahine)\\b|\\s*%)';
 const JOIN = /^\s*(?:[–—-]|to|se)\s*$/;
 
+/**
+ * The money in a quote, or null. A marked amount ("25k", "₹25,000", "dedh lakh") wins; a bare number counts only
+ * if it is plausibly money (isBareAmount). Ranges give amount and hi ("15-20k", "between 20 and 25 thousand").
+ */
 export function parseMoney(raw: string): Money | null {
   const s = raw.toLowerCase();
   const currency: Money['currency'] = /₹|\brs(?=[\s\d.]|$)|\drs\b|\binr|rupee|rupa(?:y|iy)|\/-/.test(s) ? 'INR' : /\$|\busd|dollar/.test(s) ? 'USD' : 'unknown';
@@ -99,7 +119,11 @@ export function parseMoney(raw: string): Money | null {
   return one ? { amount: Math.round(one.base * one.mult), currency } : null;
 }
 
-/** A plain number is only money if it is big enough and is not counting something or part of a date. */
+/**
+ * A plain number is only money if it is big enough and is not counting something or part of a date.
+ * Under 100 is never guessed ("budget 25"), and 1e9 or more is a phone number (tests/values.test.ts, 'parseMoney:
+ * picks the money, not the other numbers'). A bare 2027 after "Jan" or "15/01/" is the year of a date.
+ */
 function isBareAmount(s: string, x: Amount): boolean {
   if (x.word || x.base < 100) return false; // "budget 25" could mean 25 or 25k: do not guess
   if (x.base >= 1e9) return false; // a phone number
@@ -112,7 +136,10 @@ const NOT_A_COUNT = /\b24\s*[x/]\s*7\b|\b[23]d\b|\b\d+(?:st|nd|rd|th)\b|\b(?:no|
 const COUNT_RE = new RegExp(
   `(?<![a-z\\d.,])(${DIGITS})(?:\\s*(k\\b|dozen|${LONG_MULT}))?|\\b(${WORD_NUM}|an?(?=\\s+(?:dozen|hundred|thousand)))\\b(?:[\\s-]+(dozen|${LONG_MULT})\\b)?`, 'g');
 
-/** First count in the text. Vague words ("a few", "a couple") are not numbers, so they give null. */
+/**
+ * First count in the text ("5 pages, 3 rounds" gives 5). Vague words ("a few", "a couple") are not numbers, so they
+ * give null and the decision stays Unclear. Dozens count: "two dozen" is 24.
+ */
 export function parseNumber(raw: string): number | null {
   const s = raw.toLowerCase().replace(NOT_A_COUNT, (m) => ' '.repeat(m.length));
   for (const m of s.matchAll(COUNT_RE)) {
@@ -125,6 +152,9 @@ export function parseNumber(raw: string): number | null {
   return null;
 }
 
+// ---- dates ----
+// Day and month are read exactly or not at all. A date the client left incomplete ("end of March") is returned with
+// only a month, and satisfies() then refuses to let it settle a deadline.
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 const MON = '(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
 const monthNo = (s: string) => MONTHS.indexOf(s.slice(0, 3).toLowerCase()) + 1;
@@ -147,6 +177,7 @@ const YEAR = `(?:[\\s,]*(20\\d\\d)\\b|\\s*['’]\\s?(\\d{2})\\b|\\s+(2[4-9]|3\\d
 const MONTH = `${MON}\\b(?!(?<=\\bmay)\\s+(?:be|need|want|also|have|not|require|change|take|like|add|ask)\\b)\\.?`;
 const NOT_COUNT = `(?!${UNIT}|[\\d.,]*(?:k|l)\\b)`;
 
+// February is 29 because the year is often not written, so 29 Feb is not called impossible.
 const DAYS_IN = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 /** Drops impossible dates (31 Feb) instead of returning them. */
 function valid(d: DateVal): DateVal | null {
@@ -159,12 +190,24 @@ const yearOf = (...ys: (string | undefined)[]) => {
   return y ? (y.length === 2 ? 2000 + +y : +y) : undefined;
 };
 
+const HI_MONTHS: [string, string][] = [
+  ['जनवरी', 'jan'], ['फ़रवरी', 'feb'], ['फरवरी', 'feb'], ['मार्च', 'mar'], ['अप्रैल', 'apr'], ['मई', 'may'], ['जून', 'jun'],
+  ['जुलाई', 'jul'], ['अगस्त', 'aug'], ['सितंबर', 'sep'], ['सितम्बर', 'sep'], ['अक्टूबर', 'oct'], ['नवंबर', 'nov'],
+  ['नवम्बर', 'nov'], ['दिसंबर', 'dec'], ['दिसम्बर', 'dec'],
+];
+/** Devanagari month names and digits become the English ones the patterns below know. */
+const latinise = (s: string) => HI_MONTHS.reduce((t, [hi, en]) => t.split(hi).join(` ${en} `), s)
+  .replace(/[०-९]/g, (d) => String(d.charCodeAt(0) - 0x966));
+
 /**
- * 15/01 and 15-01-2027 are read as dd/mm, the Indian order. 01/25 is therefore not a date for us:
- * it returns null and is asked about, never silently flipped to mm/dd.
+ * The date in a quote, or null. Patterns run from the most specific (ranges, day + month + year) to the loosest, and
+ * the first that fits wins. 15/01 and 15-01-2027 are read as dd/mm, the Indian order. 01/25 is therefore not a date
+ * for us: it returns null and is asked about, never silently flipped to mm/dd.
+ * A relative date ("next month ki 10 tarikh", "kal tak") comes back as { relative: true } before the day-only rule
+ * gets a look, so it can never settle a deadline: tester 2's launch date is a question for the client, not a fact.
  */
 export function parseDate(raw: string): DateVal | null {
-  const s = ordinalsToDigits(raw.toLowerCase());
+  const s = ordinalsToDigits(latinise(raw.toLowerCase()).replace(/\s+/g, ' '));
   const find = (re: string) => s.match(new RegExp(re));
   let m: RegExpMatchArray | null;
 
@@ -207,6 +250,12 @@ export function parseDate(raw: string): DateVal | null {
   return null;
 }
 
+/**
+ * A comparable form of a value, or null when it cannot be read. Two spellings of one thing give one string: "25k" and
+ * "25,000" are "25000", "15 Jan 2027" and "15/01/2027" are "2027-01-15". markConflicts compares these strings. A date
+ * with no year is "*-01-15", so "15 Jan" and "15 Jan 2027" do not match; a relative date is the string "relative".
+ * Tested in tests/values.test.ts, 'canonical and satisfies'.
+ */
 export function canonical(type: string, raw: string | null): string | null {
   if (!raw) return null;
   if (type === 'money') {
@@ -234,7 +283,11 @@ export function isRelativeDate(raw: string): boolean {
   return !!d && !!d.relative;
 }
 
-/** Does this quote contain the kind of answer a decision needs? */
+/**
+ * Does this quote contain the kind of answer a decision needs? `requires` comes from the checklist (decisions.ts).
+ * A page count does not settle a budget, and only a full day and month settles a deadline
+ * (tests/values.test.ts, 'only an exact date settles a deadline', 'a page count does not settle a budget').
+ */
 export function satisfies(requires: string, quote: string): boolean {
   switch (requires) {
     case 'any': return true;
