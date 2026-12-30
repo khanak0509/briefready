@@ -18,6 +18,8 @@ export interface Ctx {
   negStart: number | null; // absolute index where the negation cue begins (so the quote can include it)
 }
 
+const FILLER_RE = /^\s*(?:(?:please|pls|also|and|but|so|we|i|obviously|definitely|surely|certainly|of course|yes|really|just)\s+)*$/iu;
+const NEED_VERB_RE = /^\s*(?:need|want|add|include|make|build|keep|have|put|do)\b/iu;
 const lastWords = (s: string, n: number) => s.trim().split(/\s+/).slice(-n).join(' ');
 const firstWords = (s: string, n: number) => s.trim().split(/\s+/).slice(0, n).join(' ');
 const blank = (s: string, re: RegExp) => s.replace(new RegExp(re.source, 'giu'), (m) => ' '.repeat(m.length)); // keeps every offset
@@ -55,7 +57,10 @@ function findNegation(pre: string, inside: string, post: string): { negated: boo
   for (const m of scope.matchAll(new RegExp(NEG_PRE_RE.source, 'giu'))) cue = m.index;
   if (cue !== null && scope.slice(cue).includes(',')) {
     // "no blog, chat or login" excludes all three, but "no blog, 5 pages" and "no blog, form chahiye" do not
-    const newStatement = /[\d₹$]|\bbudget\b|\bdeadline\b/iu.test(inside) || NEED_POST_RE.test(post);
+    // ", obviously include one" / ", please add a form": a new statement that starts with a need verb
+    const afterComma = scope.slice(scope.lastIndexOf(',') + 1);
+    const restarts = FILLER_RE.test(afterComma) && NEED_VERB_RE.test(inside);
+    const newStatement = restarts || /[\d₹$]|\bbudget\b|\bdeadline\b/iu.test(inside) || NEED_POST_RE.test(post);
     if (newStatement) cue = null;
   }
   const negated = cue !== null || NEG_PRE_RE.test(insideClean) || NEG_INSIDE_RE.test(insideClean) || NEG_POST_RE.test(firstWords(postClean, 6));
