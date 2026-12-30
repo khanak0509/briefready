@@ -182,3 +182,26 @@ describe('Hinglish "nahi hai" says something is not there, it does not refuse it
     expect(status(r, 'budget').status).toBe('confirmed');
   });
 });
+
+describe('questions for design, video and writing jobs', () => {
+  const text = 'logo chahiye for my new cloud kitchen. Instagram ke liye 2-3 reels bhi banani hai. menu card bhi design kar doge kya, print wala. Budget 20k.';
+  const r = analyze(text, proposal('other', [
+    item('i1', 'deliverable', 'confirmed', 'deliverable', ['logo chahiye']),
+    item('i2', 'deliverable', 'unclear', 'deliverable', ['menu card bhi design kar doge kya']),
+  ]));
+  const qs = buildQuestions(r);
+  it('is not asked about pages, or to say who writes the text "for each page"', () => {
+    expect(qs.map((x) => x.text).join('\n')).not.toMatch(/each page|contact form|online ordering/i);
+  });
+  it('is not offered "I have a logo" as an answer to a logo job', () => {
+    expect(qs.flatMap((x) => x.options).join('|')).not.toMatch(/I have a logo/i);
+  });
+  it('asks about the menu card the client mentioned next to a settled deliverable', () => {
+    const q = qs.find((x) => x.decisionId === 'deliverable')!;
+    expect(q.text).toMatch(/also mentioned.*menu card/i);
+    expect(q.text).toMatch(/part of this job/);
+  });
+  it('the brief line says it too', () => {
+    expect(buildBrief(r).find((l) => l.decisionId === 'deliverable')!.note).toMatch(/menu card/);
+  });
+});

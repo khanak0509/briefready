@@ -1,7 +1,45 @@
 import type { DecisionDef } from '../types.js';
 
-// Decision checklists. Each decision has cue patterns (regex source strings), the kind of answer it needs,
-// and the questions we would ask. Edit here to add or change a decision.
+// The 21 decisions a freelancer needs settled before quoting. This list is where "Missing" comes from: the model
+// never says something is missing, the code does, by checking these. Edit here to add or change a decision.
+//
+// The `id` is a shared vocabulary, not just a label. The model must pick one as `decisionId` (the enum in
+// core/schema.ts is built from it), prompt.ts lists them to the model, the gold sets in samples/gold/ are labelled
+// with them, and compose.ts keeps per-type wording keyed on them. Renaming an id breaks all of those; the gold test
+// 'ids exist, apply to the project type, quotes appear in the text' (tests/gold.test.ts) catches the labels.
+//
+// Array order is display order: buildBrief() walks it, so it is the order of the brief lines. Questions are sorted
+// by `priority` afterwards and keep this order inside one priority.
+//
+// This is a .ts file with JSON-shaped data on purpose: it was decisions.json until node's ESM loader could not import
+// it (commit 4cd7da4). Hence the quoted keys and the doubled backslashes in `cues`.
+//
+// Fields:
+//   appliesTo   Project types that are asked this. For any other type the decision does not exist: it is not
+//               counted, not shown, and a point the model files under it ends up in "Other stated points"
+//               (otherPoints() in compose.ts). Example: page_count is website only, platforms is app only.
+//   priority    1 = without it nobody can scope, price or schedule the work (these are the "blockers" in readiness()),
+//               2 = matters, 3 = nice to settle. Becomes the question group first / also / nice.
+//   requires    What kind of value a quote must contain before it settles the decision, checked by satisfies() in
+//               values.ts against the Confirmed quotes. 'any' means any verified quote is enough. The strict ones are
+//               on purpose: a deadline needs a day and a month ("end of March" stays Unclear), a budget needs an
+//               amount, page_names needs a list or a count. A stricter `requires` means more Unclear, never a wrong
+//               Confirmed.
+//   cues        Regex sources (written as strings, case-insensitive, run by cueHit() in verify.ts). They are the
+//               independent scan that does not trust the model: if the model proposed nothing for a decision but a
+//               cue matches outside the masked noise (quoted email, signature), the decision is Unclear
+//               ("mentioned, not settled") instead of Missing, and compose.ts shows that clause as the quote. A cue
+//               can only turn Missing into Unclear. It can never produce a Confirmed. deliverable has no cues: only
+//               the model can find it, so it is either Confirmed or Missing.
+//   minCueHits  How many different cue words must appear before the scan counts. Almost always 1. page_names needs 2
+//               because one stray "contact" or "menu" is not a page list; two different page words are.
+//   question    Asked when nothing was said (Missing). Template wording, never model text.
+//   unclearQuestion
+//               Asked when something was said but not settled. "{quote}" is replaced with the client's own words.
+//   options     Stock answers offered under a Missing question. compose.ts drops them for budget, deadline and
+//               page_count once the client has given a value of their own (OWN_VALUE_ONLY), and overrides the wording
+//               for apps and for design / video / writing jobs (APP_WORDING, OTHER_WORDING).
+//   why         One line shown next to the question: why a freelancer needs this answer.
 export const DECISIONS: DecisionDef[] = [
   {
     "id": "deliverable",
@@ -80,7 +118,7 @@ export const DECISIONS: DecisionDef[] = [
     ],
     "minCueHits": 1,
     "question": "What budget do you have in mind for this?",
-    "unclearQuestion": "You wrote “{quote}”. What is the exact amount, and is it a firm limit or can it stretch (by how much)?",
+    "unclearQuestion": "You wrote “{quote}”. What is the exact amount, is it a firm limit or can it stretch (by how much), and what does it cover?",
     "options": [
       "Under ₹10,000",
       "₹10,000–25,000",
