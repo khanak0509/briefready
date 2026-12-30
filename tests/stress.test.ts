@@ -321,3 +321,16 @@ describe('break-it findings (Pankaj)', () => {
     }
   });
 });
+
+describe('the same words listed twice are one card', () => {
+  it('two identical budget items give one point and no conflict, and the quote is not blocked from the cue scan', () => {
+    const text = 'Website chahiye hardware shop ke liye, budget 15k se 20k ke beech. Pages chahiye.';
+    const r = analyze(text, proposal('website', [
+      item('i1', 'budget', 'confirmed', 'budget', ['budget 15k se 20k ke beech'], { value: ['money', '15k'] }),
+      item('i2', 'budget', 'confirmed', 'budget', ['budget 15k se 20k ke beech'], { value: ['money', '20k'] }),
+    ]));
+    expect(r.points.filter((p) => p.decisionId === 'budget' && p.source === 'model')).toHaveLength(1);
+    expect(r.proof).toHaveLength(2); // both proposals are still shown in the checks page
+    expect(r.decisions.find((d) => d.id === 'budget')!.status).toBe('confirmed');
+  });
+});

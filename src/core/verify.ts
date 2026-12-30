@@ -48,7 +48,11 @@ export function analyze(original: string, proposal: Proposal | null, opts: Analy
     for (const item of proposal.items.slice(0, MAX_ITEMS)) {
       const { point, entry } = verifyItem(item, source, norm, segs);
       proof.push(entry);
-      if (point) points.push(point);
+      // The model sometimes lists the same words twice ("budget 15k se 20k ke beech" as two budget items). One statement
+      // is one card: skip a point whose decision, status, direction and exact words are already there.
+      const twin = point && points.find((q) => q.decisionId === point.decisionId && q.status === point.status && q.polarity === point.polarity
+        && q.ranges.length === point.ranges.length && q.ranges.every((a, i) => a.start === point.ranges[i].start && a.end === point.ranges[i].end));
+      if (point) { if (!twin) points.push(point); }
       else {
         const m = matchSpans(norm, item.spans);
         if (m.ok) blocked.push(...m.ranges);
