@@ -174,7 +174,7 @@ export const LIMIT_RE = new RegExp(
   `(?:\\s+(?:budget|price|pages|of|is|hai|about)){0,3}\\s*${AMT}`, 'iu');
 // the same after the amount: "5 pages max", "30k se zyada nahi", and "50K (NOT MORE!!)", which was once shown as an
 // excluded budget (tests/stress.test.ts, '"50K (NOT MORE!!)" is a budget limit, not an excluded budget').
-export const LIMIT_POST_RE = /(?:\bmax(?:imum)?|\btops|\bat most|\bor less|\b(?:not|no) more(?! than)|\bnot (?:above|over|beyond)|\bse (?:zyada|jyada|upar|kam) (?:nahi|nhi|nahin|mat)|\b(?:zyada|jyada) (?:nahi|nhi|nahin)(?!\s+hai))\b/iu;
+export const LIMIT_POST_RE = /(?:\bmax(?:imum)?|\btops|\bat most|\bor less|\b(?:not|no) more(?! than)|\bnot (?:above|over|beyond)|\bse (?:zyada|jyada|upar|kam) (?:nahi|nhi|nahin|mat)|\b(?:zyada|jyada) (?:nahi|nhi|nahin)(?!\s+hai)|\btak\s+hai)\b/iu;
 
 // Reference to a price/date that belongs to the past or to someone else. verifyItem drops such a number instead of
 // asking about it. "last date to register" must stay a date, so "last" only counts with time, year, developer,

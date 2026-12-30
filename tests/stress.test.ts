@@ -347,3 +347,27 @@ describe('"basically done" is not "done"', () => {
     expect(status(r, 'media_assets').status).toBe('confirmed');
   });
 });
+
+describe('UX test findings: amounts', () => {
+  it('"Budget between 50k and 70k" is the range 50,000–70,000 even when the model types it as a number', () => {
+    const text = 'Hi, I want an app for my gym members to book slots and pay monthly fees. Budget between 50k and 70k. I need it ready by 1 April 2027.';
+    const r = analyze(text, proposal('app', [
+      item('i1', 'budget', 'confirmed', 'budget', ['Budget between 50k and 70k'], { value: ['number', '50k'] }),
+      item('i2', 'budget', 'confirmed', 'budget', ['Budget between 50k and 70k'], { value: ['number', '70k'] }),
+    ]));
+    const pts = r.points.filter((p) => p.decisionId === 'budget' && p.source === 'model');
+    expect(pts).toHaveLength(1);
+    expect(pts[0].value!.raw).toBe('50,000–70,000');
+    expect(pts[0].value!.type).toBe('money');
+  });
+  it('a ceiling is shown as "up to": "budget 1.5 lakh tak hai"', () => {
+    const text = 'Website chahiye hardware shop ke liye, budget 1.5 lakh tak hai. Pages chahiye 5 hi.';
+    const r = analyze(text, proposal('website', [item('i1', 'budget', 'confirmed', 'budget', ['budget 1.5 lakh tak hai'], { value: ['money', '1.5 lakh'] })]));
+    expect(r.points.find((p) => p.decisionId === 'budget')!.value!.raw).toBe('up to 1.5 lakh');
+  });
+  it('a floor is shown as "at least"', () => {
+    const text = 'Website chahiye hardware shop ke liye, budget at least 40k. Pages chahiye 5 hi.';
+    const r = analyze(text, proposal('website', [item('i1', 'budget', 'confirmed', 'budget', ['budget at least 40k'], { value: ['money', '40k'] })]));
+    expect(r.points.find((p) => p.decisionId === 'budget')!.value!.raw).toBe('at least 40k');
+  });
+});

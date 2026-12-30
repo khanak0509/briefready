@@ -208,6 +208,9 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
     if (!foldedQuote.includes(` ${given} `) && !ranges.some((r) => fold(source.slice(r.start, r.end)).includes(given))) {
       status = 'unclear'; reasons.push('the stated value is not inside the quote');
     } else {
+      // An amount on the budget decision is money, whatever type the model put on it ("number" for "50k" happens, and
+      // then the range and limit handling below would never run: the UX tester saw "Budget between 50k and 70k" shown as 50k).
+      if (decisionId === 'budget' && value.type === 'number' && parseMoney(value.raw!)) value = { ...value, type: 'money' };
       canon = canonical(value.type, value.raw);
       // The model sometimes reports only one end of "budget 15k se 20k ke beech" as the value. When the whole quote reads
       // as a range and the model's number is one end of it, the range is the value (Pankaj's break-it test).
@@ -231,6 +234,12 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
       // they stated, so it stays Confirmed, see the ₹60,000 - 75,000 example in README.) Found by Nayan's break-it test.
       else if (value.type === 'number' && ['page_count', 'revisions'].includes(decisionId ?? '') && /\d\s*(?:-|–|—|to|se|ya|or)\s*\d/i.test(value.raw!)) {
         status = 'unclear'; reasons.push('a range, not a number yet: the client has not decided');
+      }
+      // A ceiling or a floor is not the same number as an exact amount: "1.5 lakh tak hai, usse zyada nahi" is "up to 1.5
+      // lakh". Only the label shown changes; the canonical value used for conflicts was fixed above.
+      if (value.type === 'money' && decisionId === 'budget' && ctx.limit && !/^(?:up to|at least)/i.test(value.raw!) && !/[–]/.test(value.raw!)) {
+        const lower = /\b(?:at least|minimum|min|no less than|kam se kam)\b/i.test(source.slice(ranges[0].start, ranges[ranges.length - 1].end));
+        value = { ...value, raw: `${lower ? 'at least' : 'up to'} ${value.raw}` };
       }
     }
   }
