@@ -43,7 +43,7 @@ export const VAGUE: VagueEntry[] = [
     null, ['a reference you have not shared', 'repeat an earlier project exactly']),
   v('like', '\\blike (?:zomato|swiggy|amazon|flipkart|uber|airbnb|instagram|facebook|whatsapp|netflix|google|apple|paytm|zepto|myntra|\\w+\\.(?:com|in))\\b|\\bjaise\\b',
     null, ['the same overall look', 'the same features', 'only a similar idea']),
-  v('proper', '\\bproperly\\b|\\bas needed\\b|\\bas required\\b|\\bas appropriate\\b|(?<!\\b(?:all the|at) )\\bbest\\b(?! (?:regards|wishes|of both|of luck))|\\bbetter\\b(?! late)|\\bgood\\b(?! (?:morning|afternoon|evening|night|day|luck|news|to (?:have|go|know|hear)))|\\bdecent\\b|\\breasonable\\b|\\baccha\\b(?! hoga)|\\bachha\\b(?! hoga)|\\bzyada\\b|\\bthod[ai]\\b|\\bekdum\\b|\\bkuch\\b(?! (?:nahi|nhi|nahin|bhi|pages|screens))',
+  v('proper', '\\bproperly\\b|\\bas needed\\b|\\bas required\\b|\\bas appropriate\\b|(?<!\\b(?:all the|at) )\\bbest\\b(?! (?:regards|wishes|of both|of luck))|\\bbetter\\b(?! late)|\\bgood\\b(?! (?:morning|afternoon|evening|night|day|luck|news|to (?:have|go|know|hear)))|\\bdecent\\b|\\breasonable\\b|\\baccha\\b(?! hoga)|\\bachha\\b(?! hoga)|(?<!\\bse )\\bjyada\\b|(?<!\\bse )\\bzyada\\b|\\bthod[ai]\\b|\\bekdum\\b|\\bkuch\\b(?! (?:nahi|nhi|nahin|bhi|pages|screens))',
     null, ['a quality bar that has not been defined', 'a preference you can show with an example']),
 ];
 
@@ -60,6 +60,7 @@ export const HEDGE_RE = new RegExp(
     'not sure', 'don\'?t think', 'i think', 'i guess', 'maybe', 'perhaps', 'probably', 'might', 'shayad',
     'pata (?:nahi|nhi|nahin)', 'ho sake toh?', 'dekhte hain', 'sochenge', 'don\'?t know', 'not (?:really|fully|100%) sure', 'if possible', 'if it\'?s possible', 'if feasible', 'agar possible', 'not certain',
     'unsure', 'i doubt', 'not decided', 'yet to decide', 'tbd',
+    '(?:socha|decide|fix|final|tay|dekha)(?: kiya)? (?:nahi|nhi|nahin)(?: hai)?',
   ].map((s) => `\\b${s}\\b`).join('|'), 'iu');
 
 // Negation before the quoted words. Limits ("no more than 5 pages") are NOT exclusions.
@@ -92,6 +93,8 @@ export const NEG_IGNORE_RE = new RegExp(
     // what the client has today, not what they refuse: "we have no website yet"
     "(?:(?:we|i)(?: \\w+)? have|there(?:'s| is| are)) no(?! (?:need|requirement))", '(?:we|i) never had',
     'pata (?:nahi|nhi|nahin)', 'kyu?n? (?:nahi|nhi|nahin)', '(?:nahi|nhi|nahin) toh?',
+    // "not decided yet" is not "not needed": "abhi socha nahi", "deadline fix nahi hai", "decide nahi kiya"
+    '(?:socha|decide|fix|final|tay|dekha)(?: kiya)? (?:nahi|nhi|nahin)(?: hai)?',
   ].map((x) => `\\b${x}\\b`).join('|'), 'giu');
 
 // A negation (or a past price) stops here and does not reach the words that follow.
