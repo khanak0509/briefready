@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import { Avatar, Button, Chip, cn } from './kit';
 import { Logo } from './Shell';
 
+// Names shown in both the corner card and the modal; the README and CONTRIBUTIONS.md carry the same list.
 export const TEAM = {
   name: 'kuchnhipta',
   college: 'IIT Jodhpur',
@@ -14,22 +15,26 @@ export const TEAM = {
 };
 
 /**
- * Team credit. First visit: a small card in the corner that does not dim or block the page.
- * Opened on purpose (sidebar, palette, footer): a normal centred modal.
+ * Team credit, in two shapes. First visit: a small card in the corner that does not dim, trap focus or block the page
+ * (a judge opening the link should see the product first; App.tsx decides when it appears and never repeats it).
+ * Opened on purpose (sidebar, palette, footer): a normal centred modal that takes focus.
+ * Pinned by the 'team credit' tests in tests/ui.test.tsx.
  */
 export default function TeamDialog({ modal, onClose }: { modal: boolean; onClose: () => void }) {
   const btn = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
-      // the corner card is only a credit: Escape belongs to whatever the visitor opened on purpose
+      // Escape belongs to whatever the visitor opened on purpose (a drawer, the palette), so the corner card ignores it
+      // while one is open. The modal version always closes: it is the thing on top.
       if (!modal && document.querySelector('[role=dialog]:not([data-team-card]), [cmdk-root]')) return;
       onClose();
     };
     window.addEventListener('keydown', onKey);
     if (modal) btn.current?.focus();
-    // the corner card is only a credit: it leaves by itself
-    const auto = modal ? undefined : setTimeout(onClose, 20000);
+    // The corner card leaves after 10 s. Tester 1 found it covering part of the results; it was 20 s before
+    // (commit b24c361). Pinned by 'the corner card leaves by itself after 10 seconds'. The modal never times out.
+    const auto = modal ? undefined : setTimeout(onClose, 10000);
     return () => { window.removeEventListener('keydown', onKey); if (auto) clearTimeout(auto); };
   }, [modal, onClose]);
 
@@ -43,6 +48,8 @@ export default function TeamDialog({ modal, onClose }: { modal: boolean; onClose
       <button onClick={onClose} aria-label="Close" className="ml-auto -mr-1 -mt-1 grid place-items-center size-7 rounded-md text-ink-3 hover:bg-surface-2 shrink-0"><X size={16} /></button>
     </div>
   );
+  // Same header in both shapes. The modal stops clicks so only the scrim closes it. The corner card carries
+  // data-team-card so the Escape check above and the print rules in index.css can tell it from a real dialog.
   const card = modal ? (
     <div role="dialog" aria-modal="true" aria-labelledby="team-title" onClick={(e) => e.stopPropagation()}
       className="relative w-full max-w-[380px] rounded-2xl border border-line bg-canvas shadow-[var(--shadow-pop)] animate-pop-in overflow-hidden">
@@ -83,7 +90,9 @@ export default function TeamDialog({ modal, onClose }: { modal: boolean; onClose
       <div className="fixed inset-0 z-[70] bg-[#101828]/20 grid place-items-center px-4 animate-fade-in" onClick={onClose}>{card}</div>
     );
   }
-  // first visit: sits in the corner, above the phone's bottom tab bar, and never covers the page
+  // First visit: sits in the corner. bottom-[68px] on phones clears the 56px tab bar (MobileNav). The wrapper spans the
+  // width on a phone, so it ignores the pointer (pointer-events-none) and only the card itself takes clicks; otherwise
+  // an invisible strip would swallow taps meant for the page underneath.
   return (
     <div className="fixed z-[55] inset-x-3 bottom-[68px] md:inset-x-auto md:right-5 md:bottom-5 flex justify-center md:justify-end pointer-events-none">
       {card}
