@@ -271,3 +271,53 @@ describe('break-it findings', () => {
     expect(r.proof[0].reason).toMatch(/no exact date given|relative/);
   });
 });
+
+// Pankaj Parmar's break-it test on the live site (30 Dec). Texts are his; the expectations are ours.
+describe('break-it findings (Pankaj)', () => {
+  it('"budget 10k nahi 12k hai" is never turned into a "Not needed" budget: Unclear, and it asks which', () => {
+    for (const text of ['Logo chahiye. Budget 10k nahi 12k hai.', 'I need a logo for my cafe. My budget is not 10k, it is 12k.']) {
+      const quote = text.includes('nahi') ? 'Budget 10k nahi 12k hai' : 'My budget is not 10k, it is 12k';
+      const r = analyze(text, proposal('other', [item('i1', 'budget', 'confirmed', 'budget', [quote], { value: ['money', text.includes('nahi') ? '12k' : '12k'] })]));
+      expect(r.points[0].polarity, text).toBe('required');
+      expect(status(r, 'budget').status, text).toBe('unclear');
+      expect(r.proof[0].reason, text).toMatch(/contrasts two values/);
+    }
+  });
+  it('"Main 20k dunga, ek paisa zyada nahi" is a limit, not a refusal', () => {
+    const text = 'Website chahiye hardware shop ke liye. Main 20k dunga, ek paisa zyada nahi.';
+    const r = analyze(text, proposal('website', [item('i1', 'budget', 'confirmed', 'budget', ['Main 20k dunga, ek paisa zyada nahi'], { value: ['money', '20k'] })]));
+    expect(r.points[0].polarity).toBe('required');
+    expect(status(r, 'budget').status).toBe('confirmed');
+  });
+  it('a range the model reports as one end is read as the whole range: "15k se 20k ke beech", "between 15k and 20k"', () => {
+    for (const [text, quote] of [
+      ['Website chahiye hardware shop ke liye, budget 15k se 20k ke beech. Pages chahiye.', 'budget 15k se 20k ke beech'],
+      ['Website needed for my hardware shop, budget between 15k and 20k. Thanks a lot.', 'budget between 15k and 20k'],
+    ] as const) {
+      const r = analyze(text, proposal('website', [item('i1', 'budget', 'confirmed', 'budget', [quote], { value: ['money', '15k'] })]));
+      expect(r.points[0].value!.raw, text).toMatch(/15,000–20,000/);
+    }
+  });
+  it('two values read from the same words are one statement, not a conflict', () => {
+    const text = 'Website needed for my hardware shop, budget between 15k and 20k. Thanks a lot.';
+    const r = analyze(text, proposal('website', [
+      item('i1', 'budget', 'confirmed', 'budget', ['budget between 15k and 20k'], { value: ['money', '15k'] }),
+      item('i2', 'budget', 'confirmed', 'budget', ['budget between 15k and 20k'], { value: ['money', '20k'] }),
+    ]));
+    expect(r.decisions.find((d) => d.id === 'budget')!.conflict).toBeFalsy();
+  });
+  it('"Login ki zaroorat nahi hai" is a refusal, unlike "photos humare paas nahi hai"', () => {
+    const text = 'App chahiye. Login ki zaroorat nahi hai. Budget 80k.';
+    const r = analyze(text, proposal('app', [item('i1', 'feature', 'confirmed', 'accounts_login', ['Login ki zaroorat nahi hai'])]));
+    expect(r.points[0].polarity).toBe('excluded');
+  });
+  it('the day a shop opens is not automatically the deadline, but "by 5 Feb" is', () => {
+    const open = analyze('Logo chahiye. 5 feb ko dukaan khul rahi hai.', proposal('other', [item('i1', 'date', 'confirmed', 'deadline', ['5 feb ko'], { value: ['date', '5 feb'] })]));
+    expect(status(open, 'deadline').status).toBe('unclear');
+    expect(open.proof[0].reason).toMatch(/date something happens/);
+    for (const t of ['Logo chahiye by 5 Feb, shop khul rahi hai.', 'Logo chahiye. 5 feb tak chahiye, dukaan khul rahi hai.']) {
+      const r = analyze(t, proposal('other', [item('i1', 'date', 'confirmed', 'deadline', [t.includes('by') ? 'by 5 Feb' : '5 feb tak chahiye'], { value: ['date', '5 Feb'] })]));
+      expect(status(r, 'deadline').status, t).toBe('confirmed');
+    }
+  });
+});
