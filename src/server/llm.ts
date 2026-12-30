@@ -39,6 +39,12 @@ export function providersFromEnv(): LlmConfig[] {
   const a = process.env.ADAPTION_API_KEY;
   if (a) list.push({ name: 'adaption', apiKey: a, adaption: true,
     baseUrl: process.env.ADAPTION_BASE_URL ?? 'https://api.prod.adaptionlabs.ai/api/v1', model: process.env.ADAPTION_MODEL ?? 'glm-5.3-flash' });
+  // A backup for when the first provider is rate limited, out of credit or down: any OpenAI-compatible service, OpenRouter by
+  // default (which also reaches Claude, Gemini and others). Off unless BACKUP_API_KEY and BACKUP_MODEL are both set; the
+  // order of this list is the order they are tried in, so it only ever speaks when the provider above has failed.
+  const b = process.env.BACKUP_API_KEY;
+  if (b && process.env.BACKUP_MODEL) list.push({ name: 'backup', apiKey: b, adaption: false,
+    baseUrl: process.env.BACKUP_BASE_URL ?? 'https://openrouter.ai/api/v1', model: process.env.BACKUP_MODEL });
   return list;
 }
 

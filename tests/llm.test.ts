@@ -44,3 +44,20 @@ describe('provider failover', () => {
     await expect(extract('need a site', [A])).rejects.toBeInstanceOf(LlmError);
   });
 });
+
+describe('the backup provider slot', () => {
+  const keep = { ...process.env };
+  afterEach(() => { process.env = { ...keep }; });
+  it('is off unless both a key and a model are set, and comes after the first provider', () => {
+    process.env.OPENAI_API_KEY = 'k1'; process.env.OPENAI_MODEL = 'm1';
+    delete process.env.ADAPTION_API_KEY; delete process.env.BACKUP_API_KEY; delete process.env.BACKUP_MODEL;
+    expect(providersFromEnv().map((p) => p.name)).toEqual(['openai']);
+    process.env.BACKUP_API_KEY = 'k2';
+    expect(providersFromEnv().map((p) => p.name)).toEqual(['openai']); // a key alone is not enough
+    process.env.BACKUP_MODEL = 'anthropic/claude-sonnet-4.5';
+    const list = providersFromEnv();
+    expect(list.map((p) => p.name)).toEqual(['openai', 'backup']);
+    expect(list[1].baseUrl).toBe('https://openrouter.ai/api/v1');
+    expect(list[1].adaption).toBe(false);
+  });
+});
