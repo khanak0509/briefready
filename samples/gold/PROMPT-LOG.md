@@ -82,7 +82,7 @@ reviewed by two people** (see `README.md`), so these numbers are provisional.
 |---|---|---|---|---|---|---|---|---|---|
 | 93.8 | 94.0 | 91.8 | 100.0 | 92.2 | 4 | 3 | 100.0 (93/93) | 2132 | 2106 / 2811 |
 
-Lower than dev (~97–99%), as expected: the prompt was tuned on dev. Where the 8 wrong requests come from:
+Lower than dev (~97–99%), as expected: the prompt was tuned on dev. Where the 9 requests with errors come from:
 
 | request | what went wrong | cause |
 |---|---|---|
