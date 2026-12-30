@@ -77,7 +77,9 @@ export function judge(req: GoldRequest, r: AnalysisResult): Judged[] {
     const predicted: Judged['predicted'] = d ? d.status : 'n/a'; // n/a: the decision did not apply to the type the model chose
     const polarities = [...new Set(pts.map((p) => p.polarity))]; // for Confirmed, pointIds already holds only confirmed points
     const quoteOk = !gold.quoteIncludes || contains(evidence, gold.quoteIncludes);
-    const polarityOk = !gold.polarity || predicted !== 'confirmed' || polarities.includes(gold.polarity);
+    // polarity is checked whenever the gold file gives one and we show evidence: an Unclear "not needed?" is
+    // as misleading to the user as a Confirmed one. Every point we show must have the gold polarity.
+    const polarityOk = !gold.polarity || !pts.length || polarities.every((x) => x === gold.polarity);
     return { requestId: req.id, decisionId: gold.decisionId, gold, predicted, evidence, polarities,
       statusOk: predicted === gold.status, quoteOk, polarityOk };
   });
@@ -135,6 +137,8 @@ export function metrics(all: Judged[]) {
     unsupportedAssertions: unsupported.length,
     overconfirmed: overconfirmed.length,
     unsupportedList: unsupported.map((j) => `${j.requestId}/${j.decisionId}: “${j.evidence}”`),
+    polarityErrors: all.filter((j) => !j.polarityOk).length,
+    polarityErrorList: all.filter((j) => !j.polarityOk).map((j) => `${j.requestId}/${j.decisionId}: gold ${j.gold.polarity}, got ${j.polarities.join('+')} “${j.evidence}”`),
   };
 }
 
@@ -241,12 +245,14 @@ mode ${mode}${out.model ? ` (${out.model})` : ''}, ${gold.length} requests, ${m.
   macro-F1 (3 statuses)  ${f(m.macroF1)}
   source traceability    ${f(out.sourceTraceability)} of ${confirmedPoints} confirmed points
   unsupported assertions ${m.unsupportedAssertions}   (confirmed while gold says unclear: ${m.overconfirmed})
+  polarity errors        ${m.polarityErrors}
   project type accuracy  ${f(out.projectTypeAccuracy)}
   proof                  ${proof.passed} passed, ${proof.corrected} corrected, ${proof.moved} moved, ${proof.dropped} dropped, ${proof.rejected} rejected of ${proof.proposed}
   latency                median ${out.latencyMs.median ?? '-'} ms, p95 ${out.latencyMs.p95 ?? '-'} ms
   tokens / request       in ${out.tokensPerRequest.measuredIn ?? '-'} (estimate ${out.tokensPerRequest.estimatedIn}), out ${out.tokensPerRequest.measuredOut ?? '-'}
 wrote ${outPath}`);
   if (m.unsupportedList.length) console.log('unsupported:\n  ' + m.unsupportedList.join('\n  '));
+  if (m.polarityErrorList.length) console.log('polarity errors:\n  ' + m.polarityErrorList.join('\n  '));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
