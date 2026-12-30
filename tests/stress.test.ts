@@ -371,3 +371,30 @@ describe('UX test findings: amounts', () => {
     expect(r.points.find((p) => p.decisionId === 'budget')!.value!.raw).toBe('at least 40k');
   });
 });
+
+describe('UX test findings: one sentence, one place', () => {
+  it('"Login ki zaroorat nahi hai" on a website is one "other stated point", not also an Unclear cue under features', () => {
+    const text = 'Bhai mujhe ek website chahiye apni dukaan ke liye. Login ki zaroorat nahi hai. Budget 20k.';
+    const r = analyze(text, proposal('website', [
+      item('i1', 'deliverable', 'confirmed', 'deliverable', ['mujhe ek website chahiye apni dukaan ke liye']),
+      item('i2', 'feature', 'confirmed', 'accounts_login', ['Login ki zaroorat nahi hai']),
+    ]));
+    const features = r.decisions.find((d) => d.id === 'features')!;
+    expect(features.status).toBe('missing');
+    expect(r.points.some((p) => p.decisionId === 'accounts_login' && p.status === 'confirmed' && p.polarity === 'excluded')).toBe(true);
+  });
+});
+
+describe('UX test findings: booking is not paying', () => {
+  const text = 'We run a small yoga studio. People should be able to book classes online. Budget around 60k.';
+  it('"book classes online" is not online payments', () => {
+    const r = analyze(text, proposal('app', [item('i1', 'feature', 'confirmed', 'online_payments', ['People should be able to book classes online'])]));
+    expect(r.decisions.find((d) => d.id === 'online_payments')!.status).toBe('unclear');
+    expect(r.proof[0].reason).toMatch(/does not mention paying/);
+  });
+  it('"members pay monthly fees in the app" is', () => {
+    const t = 'We run a small yoga studio. Members pay monthly fees in the app. Budget around 60k.';
+    const r = analyze(t, proposal('app', [item('i1', 'feature', 'confirmed', 'online_payments', ['Members pay monthly fees in the app'])]));
+    expect(r.decisions.find((d) => d.id === 'online_payments')!.status).toBe('confirmed');
+  });
+});

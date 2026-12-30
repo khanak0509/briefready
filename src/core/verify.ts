@@ -99,6 +99,7 @@ export function analyze(original: string, proposal: Proposal | null, opts: Analy
  * The outcome and reason recorded here are what the Proof drawer shows. Pinned in tests/bakery.test.ts (the flagship
  * case: a corrected, a dropped and a rejected item), tests/edge.test.ts and tests/stress.test.ts.
  */
+const PAYMENT_WORDS_RE = /\b(?:pay|paying|paid|payments?|checkout|cart|orders?|ordering|upi|razorpay|stripe|paytm|cards?|billing|invoices?|fees?|subscriptions?|purchas\w*|buy\w*|sell\w*|prices?|cod|cash on delivery)\b|पेमेंट|भुगतान|ऑर्डर/iu;
 const EVENT_RE = /\b(?:khul(?:e|ega|egi|ne|ti|ta)?|open(?:s|ed|ing)?|inaugurat\w*|launch(?:es|ed|ing)?|shuru|start(?:s|ed|ing)?|wedding|shaadi|party|event|function|festival)\b/iu;
 const DEADLINE_MARK_RE = /\b(?:by|before|till|until|tak|pehle|deadline|due|ready|deliver\w*|chahiye|chahie|needed?|latest|complete[d]?|finish\w*|submit\w*|send)\b/iu;
 function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof normalize>, segs: Range[]):
@@ -172,6 +173,12 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
   // Confirmed needs a clear statement. Doubt, a wish ("nice to have") and an approximate number all go to Unclear and
   // say why in `reasons`; the user then sees the client's words and the question, not a guess.
   if (ctx.hedged && status === 'confirmed' && !ctx.negated) { status = 'unclear'; reasons.push('hedged wording'); }
+  // Online payments means paying or ordering. "people should be able to book classes online" mentions neither, and the
+  // model filed it here anyway (UX test): the quote has to talk about money or orders, or the point stays Unclear.
+  if (decisionId === 'online_payments' && status === 'confirmed' && polarity === 'required'
+      && !PAYMENT_WORDS_RE.test(source.slice(ranges[0].start, ranges[ranges.length - 1].end))) {
+    status = 'unclear'; reasons.push('the quote does not mention paying or ordering');
+  }
   // "we do not have photos yet": still needed, but the point is who supplies it, so it cannot be settled by this
   // sentence. Only for decisions that are things someone has to hand over or write; "we don't have a deadline yet" is
   // not this.
@@ -325,6 +332,11 @@ function markConflicts(points: Point[]) {
 export function settle(source: string, type: ProjectType, points: Point[], blocked: Range[]): DecisionResult[] {
   const out: DecisionResult[] = [];
   const segs = segments(source);
+  // A sentence the model already confirmed under something this project type has no decision for ("Login ki zaroorat nahi
+  // hai" on a website) is shown as an "other stated point". The cue scan must not find the same words again and show them as
+  // an Unclear point under another decision: that was the same sentence listed twice, as Confirmed and as Unclear (UX test).
+  const known = new Set(decisionsFor(type).map((d) => d.id));
+  const otherRanges = points.filter((p) => p.status === 'confirmed' && p.source === 'model' && p.decisionId && !known.has(p.decisionId)).flatMap((p) => p.ranges);
   for (const d of decisionsFor(type)) {
     const mine = points.filter((p) => p.decisionId === d.id);
     const confirmed = mine.filter((p) => p.status === 'confirmed');
@@ -340,7 +352,7 @@ export function settle(source: string, type: ProjectType, points: Point[], block
     // Independent cue scan, so a decision is not called Missing when the client did mention it ("hosting" with no
     // proposed point). `negatedCue` lets compose.ts ask "you do not need this, correct?" instead of "what do you
     // want?".
-    const hit = cueHit(source, d.cues, d.minCueHits, blocked, d.id);
+    const hit = cueHit(source, d.cues, d.minCueHits, [...blocked, ...otherRanges], d.id);
     if (hit) {
       const ctx = analyzeContext(source, segs, [hit.match]);
       out.push({ id: d.id, status: 'unclear', pointIds: [], cue: hit.clause, negatedCue: ctx.negated && !ctx.limit && !ctx.hedged });

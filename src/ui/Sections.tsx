@@ -55,7 +55,7 @@ export function Review({ result, activeKey, flash, onPick, onPickPoint }: Review
         <section key={g} aria-label={`${STATUS_LABEL[g]} points`}>
           <div className="flex items-center gap-2 px-4 h-9 bg-surface border-b border-line-subtle">
             <StatusChip status={g} />
-            <span className="text-[12px] text-ink-4 tabular-nums">{ds.length + extra}</span>
+            <span className="text-[12px] text-ink-4 tabular-nums">{ds.length}{extra > 0 && ` + ${extra} other`}</span>
           </div>
           <div className="divide-y divide-line-subtle">
             {ds.map((d) => {
