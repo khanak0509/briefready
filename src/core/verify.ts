@@ -76,8 +76,12 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
   if (!m.ok) return reject(m.reason);
   const ranges = m.ranges;
 
+  // A quote that swallows the whole request proves nothing about one point. A single clause is fine even in a
+  // short message ("I need a landing page for my coaching class. Budget 8k."), so only quotes that run across
+  // several clauses count as too broad.
   const covered = ranges.reduce((n, r) => n + (r.end - r.start), 0);
-  if (segs.length > 1 && covered / Math.max(1, source.trim().length) > 0.7)
+  const touched = segs.filter((sg) => ranges.some((r) => r.start < sg.end && r.end > sg.start)).length;
+  if (touched > 1 && covered / Math.max(1, source.trim().length) > 0.7)
     return reject('the quote covers most of the request, which is too broad to be evidence for one point');
 
   const ctx = analyzeContext(source, segs, ranges);
