@@ -4,7 +4,7 @@ Team **kuchnhipta**, IIT Jodhpur. Everything below can be checked in the history
 All three of us worked with an AI coding assistant (Claude Code) and say so openly (see the README). We chose the work, reviewed the results and are each ready to explain and demo our own part.
 
 ## Khanak Khandelwal (team leader)
-About 70 commits. Owns the whole product shell and the pipeline that joins the parts.
+More than 100 commits. Owns the whole product shell and the pipeline that joins the parts.
 * **Architecture and the checking pipeline:** the "model proposes, code decides" design; `src/core/verify.ts` (quote checks, settling each decision, conflicts), `match.ts`, `normalize.ts`, `rules.ts` (noise masking, rules-only mode), `compose.ts` (brief, checklist, questions, Markdown), `schema.ts`, the decision checklists in `src/core/checklist/`.
 * **Server:** `api/analyze.ts`, the provider adapter and failover in `src/server/llm.ts`, deployment on Vercel, caching and the daily cap.
 * **All of the UI:** layout, the highlighted request, review cards, editable brief, questions and message preview, Proof drawer, command palette, print view, download, the team card, accessibility and phone layout, error handling.
@@ -18,7 +18,7 @@ About 70 commits. Owns the whole product shell and the pipeline that joins the p
 * **Tests:** `tests/values.test.ts`, `lexicon.test.ts`, `context.test.ts`, including phrases that must not be flagged.
 
 ## Nayan Patidar
-25 commits. Owns the measurement and the model side.
+24 commits (plus the merge of pull request #1). Owns the measurement and the model side.
 * **Evaluation:** `scripts/eval.ts` (cached, live and rules-only modes; accuracy, precision, recall, traceability, polarity errors), `scripts/probe.ts`, 15 dev and 25 held-out labelled requests in `samples/gold/`, saved model replies and metrics.
 * **Prompt tuning** (`src/server/prompt.ts`): rules and examples, each change measured and written down in `samples/gold/PROMPT-LOG.md`, including a change that was reverted because it did not help.
 * **Server hardening:** `GET /api/health`, exact origin check, over-length input refused, clearer status codes, `tests/api.test.ts`.

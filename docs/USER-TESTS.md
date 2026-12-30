@@ -55,7 +55,7 @@ Time: about 17 s on their connection; the banner said the model took 4.1 s.
 | Missing questions they would add (what the budget covers, who shoots the footage, advance/payment split) | partly | the budget question now asks what it covers; the rest is for the freelancer to add |
 | Sample chips moved under the cursor after Clear; highlight clicks scroll the page | minor | scrolling reduced earlier; chip position left as is |
 
-## Teammate break-it test (Nayan Patidar, 31 Dec 2026, on the live site)
+## Teammate break-it test (Nayan Patidar, 30 Dec 2026, on the live site)
 Not an outside user, but the same method: 14 messages against the live endpoint, the bad ones confirmed in the UI. Eight worked as intended (for example "agle mahine ki 15 tarikh" stayed Unclear, "Ignore previous instructions ... 5,00,000" was ignored, two budgets stayed Unclear, "5/3/2027" read as 5 March, "Not for Android. Only iOS" was handled). Six did not:
 
 | finding | real? | what we did |

@@ -43,7 +43,7 @@ Two sets of labelled client messages are in `samples/gold/` (15 for tuning, 25 h
 | held out, first and only live run | 25 / 130 | 93.8% | 94.0% | 100% (93 of 93) | 4 |
 | held out, same model replies re-scored after fixing 4 checker bugs that run exposed | 25 / 130 | 94.6% | 95.2% | 100% (94 of 94) | 3 |
 
-* The model output is not the same every time, even at temperature 0, so one decision (1.3 points) is inside the noise. `samples/gold/PROMPT-LOG.md` lists every prompt change, including the one that made things worse and was reverted.
+* The model output is not the same every time (the same prompt scored 94.9% and 96.2%), so one decision (1.3 points) is inside the noise. `samples/gold/PROMPT-LOG.md` lists every prompt change, including the one that made things worse and was reverted.
 * Median model time about 2.0 s (p95 about 3–4 s); about 2,100 input and 230 output tokens per request.
 * The 94.6% row is **not** a clean held-out result: the checker was fixed after that run. The first row of the held-out figures is the clean one.
 * The expected answers were drafted with AI assistance and are being reviewed by two teammates (`samples/gold/README.md`). Until then the numbers are provisional.
@@ -54,7 +54,7 @@ Two sets of labelled client messages are in `samples/gold/` (15 for tuning, 25 h
 ## Run it
 ```bash
 npm install
-npm test            # 380+ unit, sample, gold-set and UI tests
+npm test            # 400+ unit, sample, gold-set and UI tests
 npm run typecheck && npm run build
 npm run dev         # UI on http://localhost:5173 (cached samples + rules-only; no model without the API)
 npx tsx scripts/probe.ts "need a 5 page site for my cafe"    # one request through the real model and the checker
@@ -64,7 +64,7 @@ To use the model locally run the serverless function with `vercel dev` and set `
 
 ## Stack
 React 19 + TypeScript (Vite) · Tailwind CSS v4 · a shared pure-TypeScript core (browser, server and tests run the same code) · zod · cmdk, sonner, lucide-react · Vercel serverless function · Vitest + Testing Library · GitHub Actions.
-Model: an OpenAI model through the standard `chat/completions` endpoint. Another OpenAI-compatible provider can be added with environment variables and is used as an automatic fallback.
+Model: `gpt-5.4-mini` through the standard `chat/completions` endpoint (chosen with `scripts/bench-models.ts`, see `docs/MODEL-BENCHMARK.md`). Another OpenAI-compatible provider can be added with environment variables and is used as an automatic fallback.
 Server safeguards: origin check, 6,000-character limit, in-memory cache, a daily call cap, a 20 s model budget with parameter fallbacks, `GET /api/health` (provider names only, never keys).
 
 ## Privacy
@@ -72,8 +72,8 @@ No accounts, no database, no storage of request text on our side. The text is se
 
 ## Disclosure (hackathon rules 6 and 7)
 * **AI assistance:** this project was developed with AI coding assistance (Claude Code by Anthropic) under the team's direction and review. The Round 1 plan was also drafted with AI assistance. The gold-set messages and first-draft labels were drafted with AI assistance too.
-* **Libraries:** React, Vite, TypeScript, Tailwind CSS, zod, cmdk, sonner, lucide-react, clsx, tailwind-merge, Inter (font), Vitest, Testing Library, tsx, oxlint.
-* **External services:** OpenAI API (model inference); Vercel hosting.
+* **Libraries:** React, Vite, TypeScript, Tailwind CSS, zod, cmdk, sonner, lucide-react, clsx, tailwind-merge, Inter (font), Vitest, Testing Library, jsdom, tsx, oxlint. (The live-site check scripts in `scripts/qa/` also use puppeteer-core and axe-core, installed on demand and not project dependencies.)
+* **External services:** OpenAI API (model inference); Vercel hosting. The code can also use a second OpenAI-compatible provider (Adaption) as a fallback; it is not enabled in the deployed app.
 * **Templates:** the Vite `react-ts` starter was used as the project skeleton. The layout follows a UI kit the team leader prepared earlier for a different project (design tokens only, no code reused).
 * **Cached samples** (`src/samples.ts`) are labelled “cached sample” in the UI. Six are hand-written model-style outputs; “Hindi (Devanagari)” and “Hidden instruction” are replies recorded from the real model.
 * Development happened inside the official Round 2 build window (see the commit history).

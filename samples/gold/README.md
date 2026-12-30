@@ -42,4 +42,4 @@ Client messages with the result a careful freelancer would expect, used to measu
 | ho-hing-04 design_style, ho-vague-01, ho-inj-03 budget | Borderline but agrees with the labels ("Colors same rakhna" is exact but "modern" still needs a question; "cheaper" is unclear either way; the friend's ₹8000 is someone else's price). | _(review pending)_ | Agreed, no change. |
 | all other labels | Match the rules. | _(review pending)_ | |
 
-Nayan's review: 31 Dec 2026, done independently, nothing was pushed or edited. Pankaj's review is still outstanding; until it is recorded the held-out figures stay provisional.
+Nayan's review: 30 Dec 2026, done independently, nothing was pushed or edited. Pankaj's review is still outstanding; until it is recorded the held-out figures stay provisional.
