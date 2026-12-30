@@ -82,7 +82,7 @@ export function buildBrief(r: AnalysisResult): BriefLine[] {
       const why = pts.flatMap((p) => p.reasons)[0] ?? 'mentioned, but not specific enough to settle';
       lines.push({
         decisionId: d.id, label: def.title, status: 'unclear', text: TBC, quote,
-        note: d.conflict ? why : why, pointIds: d.pointIds, provenance: 'source-linked',
+        note: why, pointIds: d.pointIds, provenance: 'source-linked',
       });
     } else {
       lines.push({
@@ -245,13 +245,22 @@ export function readiness(r: AnalysisResult) {
   return { settled, total, blockers, pct: total ? Math.round((settled / total) * 100) : 0 };
 }
 
+/**
+ * A line the user typed an answer into (App.tsx passes the edited text in `text`). Such a line is not Confirmed,
+ * because Confirmed means "the client's own words say so", but it is answered: the exports must show it, in its own
+ * section, and not print "To be confirmed" over what the freelancer wrote. Found by the code-comment pass: the
+ * checklist showed the answer but the Markdown and the printout dropped it (tester 2 had filled in "Rounds of changes").
+ */
+export const isFilledIn = (l: BriefLine) => l.status !== 'confirmed' && l.text.trim() !== '' && l.text.trim() !== TBC;
+
 // ---------------------------------------------------------------- copy formats
 // The Markdown brief is the file the freelancer keeps: confirmed lines with their proof, what is still open, the
 // checklist and the original request quoted at the end. The "Original request" block is the evidence trail for every
 // quote above it.
 export function briefMarkdown(r: AnalysisResult, lines: BriefLine[], checklist: CheckItem[]): string {
   const conf = lines.filter((l) => l.status === 'confirmed');
-  const open = lines.filter((l) => l.status !== 'confirmed');
+  const mine = lines.filter(isFilledIn);
+  const open = lines.filter((l) => l.status !== 'confirmed' && !isFilledIn(l));
   const others = otherPoints(r);
   const type = { website: 'Website', app: 'Mobile or web app', other: 'Other (design, video, writing…)' }[r.projectType];
   const parts = [
@@ -260,6 +269,7 @@ export function briefMarkdown(r: AnalysisResult, lines: BriefLine[], checklist: 
     '', `**Project type:** ${type}`, '', '## Confirmed (stated in the request)',
     ...(conf.length ? conf.map((l) => `- **${l.label}:** ${l.text}${l.quote && l.quote !== l.text ? ` — ${q(shorten(l.quote))}` : ''}${l.note ? ` (${l.note})` : ''}`) : ['- Nothing confirmed yet']),
     ...(others.length ? ['', '## Other stated points', ...others.map((p) => `- ${q(shorten(p.quote))}`)] : []),
+    ...(mine.length ? ['', '## Filled in by you (not from the client\'s words)', ...mine.map((l) => `- **${l.label}:** ${l.text.trim()}${l.quote ? ` — the client wrote: ${q(shorten(l.quote))}` : ''}`)] : []),
     '', '## To be confirmed with the client',
     ...(open.length ? open.map((l) => `- **${l.label}:** ${TBC}${l.status === 'unclear' && l.quote ? ` — unclear: ${q(shorten(l.quote))}` : ''}`) : ['- Nothing open']),
     '', '## Deliverables checklist',

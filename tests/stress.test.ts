@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { analyze } from '../src/core/verify';
-import { buildBrief, buildQuestions } from '../src/core/compose';
+import { briefMarkdown, buildBrief, buildChecklist, buildQuestions } from '../src/core/compose';
 import { parseDate } from '../src/core/values';
 import { item, proposal } from './helpers';
 
@@ -203,5 +203,19 @@ describe('questions for design, video and writing jobs', () => {
   });
   it('the brief line says it too', () => {
     expect(buildBrief(r).find((l) => l.decisionId === 'deliverable')!.note).toMatch(/menu card/);
+  });
+});
+
+describe('a line the user filled in reaches the exports', () => {
+  const text = 'We run a yoga studio and need an app for bookings. Android first please. Budget around 60k but can stretch.';
+  const r = analyze(text, proposal('app', [item('i1', 'scope', 'confirmed', 'platforms', ['Android first'])]));
+  const lines = buildBrief(r).map((l) => (l.decisionId === 'deadline' ? { ...l, text: 'Before 20 March' } : l));
+  const md = briefMarkdown(r, lines, buildChecklist(lines));
+  it('the Markdown lists it under "Filled in by you" and not under "To be confirmed"', () => {
+    expect(md).toMatch(/## Filled in by you[^\n]*\n- \*\*Deadline:\*\* Before 20 March/);
+    expect(md).not.toMatch(/\*\*Deadline:\*\* To be confirmed/);
+  });
+  it('a line nobody touched still says To be confirmed', () => {
+    expect(md).toMatch(/\*\*Budget:\*\* To be confirmed/);
   });
 });

@@ -120,7 +120,7 @@ describe('editing and copying', () => {
     fireEvent.change(field(), { target: { value: 'Before 20 March' } });
     expect(field()).toBe(node); // same element: not rebuilt, so the cursor survives
     expect(field().value).toBe('Before 20 March');
-    expect(screen.getByText(/filled in by you/i)).toBeTruthy();
+    expect(screen.getByText('Filled in by you')).toBeTruthy();
     expect(document.querySelector('pre[aria-label="Message preview"]')!.textContent).not.toMatch(/deadline|date/i);
   });
 
@@ -272,7 +272,7 @@ describe('stale state from an earlier request', () => {
     render(<App />);
     expect(screen.getByText(/cached sample result/i)).toBeTruthy();
     expect(screen.getByText(/draft of your last request is saved/i)).toBeTruthy();
-    expect(screen.queryByText(/filled in by you/i)).toBeNull(); // old edits are never carried over
+    expect(screen.queryByText('Filled in by you')).toBeNull(); // old edits are never carried over
     fireEvent.click(screen.getByRole('button', { name: /restore it/i }));
     expect(textarea().value).toMatch(/yoga studio/);
     expect(screen.queryByText(/cached sample result/i)).toBeNull();
@@ -280,10 +280,10 @@ describe('stale state from an earlier request', () => {
   it('Clear starts over: no old review, banner or edits stay behind', () => {
     render(<App />);
     fireEvent.change(screen.getByLabelText('Deadline'), { target: { value: 'Before 20 March' } });
-    expect(screen.getByText(/filled in by you/i)).toBeTruthy();
+    expect(screen.getByText('Filled in by you')).toBeTruthy();
     openEditor();
     fireEvent.click(screen.getByRole('button', { name: /^clear$/i }));
-    expect(screen.queryByText(/filled in by you/i)).toBeNull();
+    expect(screen.queryByText('Filled in by you')).toBeNull();
     expect(screen.queryByText(/cached sample result/i)).toBeNull();
     expect(screen.queryByLabelText('Deadline')).toBeNull();
   });
@@ -296,8 +296,16 @@ describe('stale state from an earlier request', () => {
     fireEvent.change(textarea(), { target: { value: SAMPLES[1].text } });
     fireEvent.click(analyseBtn());
     await waitFor(() => expect(screen.getByText(/model result merged/i)).toBeTruthy());
-    expect(screen.queryByText(/filled in by you/i)).toBeNull();
+    expect(screen.queryByText('Filled in by you')).toBeNull();
     expect(s).toBeTruthy();
+  });
+  it('the print version and the download carry a filled-in line too', () => {
+    render(<App />);
+    fireEvent.change(screen.getByLabelText('Deadline'), { target: { value: 'Before 20 March' } });
+    const doc = document.querySelector('.print-only')!.textContent!;
+    expect(doc).toMatch(/Filled in by you/);
+    expect(doc).toMatch(/Deadline: Before 20 March/);
+    expect(doc).not.toMatch(/Deadline: To be confirmed/);
   });
   it('the deliverables checklist shows what you filled in', () => {
     render(<App />);

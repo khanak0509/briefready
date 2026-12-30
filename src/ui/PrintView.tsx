@@ -1,4 +1,4 @@
-import type { BriefLine, CheckItem, Question } from '../core/compose';
+import { isFilledIn, type BriefLine, type CheckItem, type Question } from '../core/compose';
 
 /**
  * A plain document that only exists when the page is printed or saved as PDF. The on-screen workspace is hidden
@@ -15,7 +15,8 @@ export function PrintView({ title, typeLabel, lines, checklist, questions, sourc
   title: string; typeLabel: string; lines: BriefLine[]; checklist: CheckItem[]; questions: Question[]; source: string; edited: boolean;
 }) {
   const confirmed = lines.filter((l) => l.status === 'confirmed');
-  const open = lines.filter((l) => l.status !== 'confirmed');
+  const mine = lines.filter(isFilledIn); // typed in by the freelancer: shown on its own so it is never mistaken for the client's words
+  const open = lines.filter((l) => l.status !== 'confirmed' && !isFilledIn(l));
   return (
     <article className="print-only" aria-hidden="true">
       <h1>Project brief (draft)</h1>
@@ -30,6 +31,16 @@ export function PrintView({ title, typeLabel, lines, checklist, questions, sourc
             {l.quote && l.quote !== l.text && <span className="quote"> — “{l.quote}”</span>}
             {l.note && <span className="quote"> ({l.note})</span>}</li>
         ))}</ul>
+      )}
+
+      {mine.length > 0 && (
+        <>
+          <h2>Filled in by you (not from the client's words)</h2>
+          <ul>{mine.map((l) => (
+            <li key={l.decisionId}><strong>{l.label}:</strong> {l.text.trim()}
+              {l.quote && <span className="quote"> — the client wrote: “{l.quote}”</span>}</li>
+          ))}</ul>
+        </>
       )}
 
       <h2>To be confirmed with the client</h2>
