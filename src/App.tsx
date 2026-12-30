@@ -185,7 +185,7 @@ export default function App() {
     scrollOriginal.current = !fromOriginal;
     if (fromOriginal) {
       setFlash(d.id); setTimeout(() => setFlash(null), 1300);
-      document.getElementById(`card-${d.id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      document.getElementById(`card-${d.id}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); // only as far as needed, so the next highlight you aim at has not moved
     } else document.getElementById('request')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   };
   const onPickOriginal = (pids: string[], cue: string | null) => {
@@ -444,7 +444,7 @@ export default function App() {
                   ) : (
                     <>
                       <section id="review" className="scroll-mt-16">
-                        <SectionTitle>Review</SectionTitle>
+                        <SectionTitle action={<button onClick={() => document.getElementById('brief')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} className="text-[12.5px] text-ink-3 hover:text-ink underline underline-offset-2 decoration-ink-4 inline-flex items-center gap-1"><PencilLine size={12} />Fill in or edit the brief ↓</button>}>Review</SectionTitle>
                         <Review result={result} activeKey={activeDecision ? `d:${activeDecision}` : null} flash={flash} onPick={(d) => focusDecision(d)} onPickPoint={onPickPoint} />
                       </section>
 

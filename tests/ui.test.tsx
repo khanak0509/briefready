@@ -218,13 +218,13 @@ describe('team credit', () => {
     expect(screen.queryByRole('dialog', { name: /team kuchnhipta/i })).toBeNull();
     vi.useRealTimers();
   });
-  it('the corner card leaves by itself after 20 seconds', async () => {
+  it('the corner card leaves by itself after 10 seconds', async () => {
     vi.useFakeTimers();
     vi.stubGlobal('localStorage', { getItem: () => null, setItem: vi.fn(), removeItem: vi.fn(), clear: vi.fn() });
     render(<App />);
     await act(async () => { await vi.advanceTimersByTimeAsync(1300); });
     expect(screen.getByRole('dialog', { name: /team kuchnhipta/i })).toBeTruthy();
-    await act(async () => { await vi.advanceTimersByTimeAsync(20500); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(10500); });
     expect(screen.queryByRole('dialog', { name: /team kuchnhipta/i })).toBeNull();
     vi.useRealTimers();
   });
