@@ -237,6 +237,7 @@ export default function App() {
   const loadSample = (id: string) => {
     const s = SAMPLES.find((x) => x.id === id)!;
     abortRef.current?.abort(); // cancel an in-flight model call
+    abortRef.current = null; // and forget it: run() treats a reply whose controller is no longer in the ref as stale, so the aborted fetch cannot paint a "took too long" banner over the sample
     setText(s.text); setAnalysedText(s.text); setProposal(s.proposal); setTypeSel('auto'); setSampleId(s.id);
     setResult(analyze(s.text, s.proposal)); setPhase('done'); setEditing(false);
     setEdits({}); setChecks({}); setPicked({}); setActive([]); setActiveDecision(null);
@@ -246,6 +247,7 @@ export default function App() {
   // restored-draft banner and the old edits stayed behind. Pinned by 'Clear starts over: no old review, banner or edits'.
   const newRequest = () => {
     abortRef.current?.abort();
+    abortRef.current = null; // see loadSample
     setText(''); setAnalysedText(''); setSampleId(null); setProposal(null); setResult(analyze('', null)); setPhase('idle');
     setEdits({}); setChecks({}); setPicked({}); setActive([]); setActiveDecision(null); setBanner(null); setEditing(true); setHero(false);
   };

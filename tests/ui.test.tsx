@@ -307,6 +307,19 @@ describe('stale state from an earlier request', () => {
     expect(doc).toMatch(/Deadline: Before 20 March/);
     expect(doc).not.toMatch(/Deadline: To be confirmed/);
   });
+  it('picking a sample while a request is running does not paint a failure over the sample', async () => {
+    vi.stubGlobal('fetch', vi.fn((_u: string, init: RequestInit) => new Promise((_res, rej) => {
+      init.signal!.addEventListener('abort', () => rej(new DOMException('aborted', 'AbortError')));
+    })));
+    render(<App />);
+    openEditor();
+    fireEvent.change(textarea(), { target: { value: 'Need a website for my cafe with five pages. Budget: ₹20,000' } });
+    fireEvent.click(analyseBtn());
+    fireEvent.click(screen.getByRole('button', { name: /whatsapp chat/i }));
+    await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
+    expect(screen.queryByText(/rules-only result|took too long|unavailable/i)).toBeNull();
+    expect(screen.getByText(/cached sample: .whatsapp chat/i)).toBeTruthy();
+  });
   it('the deliverables checklist shows what you filled in', () => {
     render(<App />);
     fireEvent.change(screen.getByLabelText('Rounds of changes'), { target: { value: '2 rounds per item' } });
