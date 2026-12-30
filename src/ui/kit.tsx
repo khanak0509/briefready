@@ -27,7 +27,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
         'inline-flex items-center justify-center gap-1.5 rounded-[10px] font-medium whitespace-nowrap select-none',
         'transition-[color,background-color,border-color,transform] duration-200 ease-[cubic-bezier(0.2,0,0,1)] active:scale-[0.98]',
         'disabled:opacity-50 disabled:pointer-events-none',
-        size === 'sm' ? 'h-7 px-2.5 text-[13px]' : 'h-8 px-3 text-[14px]',
+        size === 'sm' ? 'h-7 max-md:h-10 px-2.5 text-[13px]' : 'h-8 max-md:h-10 px-3 text-[14px]', // 40 px tall on a phone: thumbs are not cursors
         variant === 'primary' && 'bg-btn text-btn-text border border-[#4b5260] hover:bg-btn-hover shadow-xs',
         variant === 'secondary' && 'bg-canvas text-ink border border-line hover:bg-surface shadow-xs',
         variant === 'ghost' && 'text-ink-2 hover:bg-surface-2 hover:text-ink',
@@ -122,7 +122,8 @@ export function Empty({ icon, title, body, action }: { icon?: ReactNode; title: 
 // The colour is picked from the name, so the same person gets the same colour on every screen.
 const AVATAR_TONES = ['#c2410c', '#6d28d9', '#0369a1', '#047857', '#b91c1c', '#a16207', '#be185d', '#4338ca'];
 export function Avatar({ name, size = 20, square = false }: { name: string; size?: number; square?: boolean }) {
-  const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]?.toUpperCase()).join('');
+  // first letter of the first two WORDS: a leading quote or bracket (“make it pop”, (Devanagari)) is not a letter
+  const initials = name.split(/\s+/).map((w) => w.replace(/^[^\p{L}\p{N}]+/u, '')).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
   const tone = AVATAR_TONES[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % AVATAR_TONES.length];
   return (
     <span
@@ -154,28 +155,44 @@ export function Bar({ value, className }: { value: number; className?: string })
 }
 
 /**
- * Right-hand panel for Proof and How it works. Closes on Escape, on the scrim, and on the X. There is no focus trap, a
- * known limit. Escape is a window listener, so the corner team card (Team.tsx) checks for an open [role=dialog] before
+ * Right-hand panel for Proof and How it works. Closes on Escape, on the scrim, and on the X. It is a real modal: focus
+ * moves in, Tab is trapped inside, and focus returns to the opener. Escape is a window listener, so the corner team card (Team.tsx) checks for an open [role=dialog] before
  * it reacts to the same keypress: the drawer closes first (tests/ui.test.tsx, 'Escape closes an open drawer first').
  * z-40 scrim and z-50 panel sit under the command palette (z-60) and the team modal (z-70).
  */
 export function Drawer({ open, onClose, children, width = 560, label }: { open: boolean; onClose: () => void; children: ReactNode; width?: number; label: string }) {
+  const panel = useRef<HTMLElement>(null);
+  const closeRef = useRef(onClose);
+  useEffect(() => { closeRef.current = onClose; }); // the parent passes a new arrow every render; the effect below must not restart for it
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    // A modal for keyboard and screen-reader users too (UX test: Tab went on into the page behind the drawer, and focus
+    // was lost on close): focus moves in, Tab stays inside, and focus goes back to what opened it.
+    const opener = document.activeElement as HTMLElement | null;
+    panel.current?.focus();
+    const focusable = () => [...(panel.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])') ?? [])];
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { closeRef.current(); return; }
+      if (e.key !== 'Tab') return;
+      const items = focusable();
+      if (!items.length) { e.preventDefault(); return; }
+      const i = items.indexOf(document.activeElement as HTMLElement);
+      if (e.shiftKey && i <= 0) { e.preventDefault(); items[items.length - 1].focus(); }
+      else if (!e.shiftKey && (i === -1 || i === items.length - 1)) { e.preventDefault(); items[0].focus(); }
+    };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+    return () => { window.removeEventListener('keydown', onKey); if (opener && document.contains(opener)) opener.focus(); };
+  }, [open]);
   if (!open) return null;
   return (
     <>
       <div className="fixed inset-0 z-40 bg-[#101828]/10 animate-fade-in" onClick={onClose} />
       <aside
-        role="dialog" aria-label={label}
-        className="fixed right-0 top-0 bottom-0 z-50 bg-canvas border-l border-line shadow-[var(--shadow-drawer)] flex flex-col w-full animate-slide-in"
+        ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-label={label}
+        className="fixed right-0 top-0 bottom-0 z-50 bg-canvas border-l border-line shadow-[var(--shadow-drawer)] flex flex-col w-full animate-slide-in outline-none"
         style={{ maxWidth: width }}
       >
-        <button onClick={onClose} aria-label="Close" className="absolute right-3 top-3 z-10 grid place-items-center size-7 rounded-md text-ink-3 hover:bg-surface-2"><X size={16} /></button>
+        <button onClick={onClose} aria-label="Close" className="absolute right-3 top-3 z-10 grid place-items-center size-9 md:size-7 rounded-md text-ink-3 hover:bg-surface-2"><X size={16} /></button>
         {children}
       </aside>
     </>
@@ -205,3 +222,6 @@ export function AutoText({ value, onChange, className, ...rest }: Omit<TextareaH
     />
   );
 }
+
+/** The shortcut key to show: ⌘ on Apple devices, Ctrl elsewhere (the shortcut itself accepts both). */
+export const MOD_KEY = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.test(navigator.platform) ? '⌘' : 'Ctrl';

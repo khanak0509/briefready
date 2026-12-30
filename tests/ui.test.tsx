@@ -339,3 +339,43 @@ describe('stale state from an earlier request', () => {
     expect(box.checked).toBe(true);
   });
 });
+
+
+describe('keyboard and small polish (from the UX test)', () => {
+  it('a drawer is a real modal: focus moves in, Tab stays inside, Escape returns focus to the opener', () => {
+    render(<App />);
+    const opener = screen.getByRole('button', { name: /how was this checked/i });
+    opener.focus();
+    fireEvent.click(opener);
+    const dialog = screen.getByRole('dialog', { name: /how was this checked/i });
+    expect(dialog.getAttribute('aria-modal')).toBe('true');
+    expect(document.activeElement).toBe(dialog);
+    const items = [...dialog.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])')];
+    expect(items.length).toBeGreaterThan(0);
+    // Tab from the last control, and shift+Tab from the first, never leave the dialog
+    items[items.length - 1].focus();
+    fireEvent.keyDown(window, { key: 'Tab' });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    items[0].focus();
+    fireEvent.keyDown(window, { key: 'Tab', shiftKey: true });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    // and Tab from the dialog itself (where focus starts) lands on a control inside it
+    dialog.focus();
+    fireEvent.keyDown(window, { key: 'Tab' });
+    expect(dialog.contains(document.activeElement) && document.activeElement !== dialog).toBe(true);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: /how was this checked/i })).toBeNull();
+    expect(document.activeElement).toBe(opener);
+  });
+  it('has a skip link as the first thing Tab reaches', () => {
+    render(<App />);
+    const skip = screen.getByRole('link', { name: /skip to the request/i });
+    expect(skip.getAttribute('href')).toBe('#request');
+  });
+  it('avatars take initials from letters, not from quotes or brackets', () => {
+    render(<App />);
+    // sample names with a leading quote or bracket: "The “make it pop” client", "Hindi (Devanagari)"
+    const initials = [...document.querySelectorAll('aside nav span.inline-grid')].map((e) => e.textContent);
+    expect(initials.some((t) => /[^\p{L}\p{N}]/u.test(t ?? ''))).toBe(false);
+  });
+});

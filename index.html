@@ -17,9 +17,14 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
+    <style>
+      .boot { min-height: 100dvh; display: grid; place-content: center; text-align: center; gap: 6px; font: 650 22px/1.2 Arial, system-ui, sans-serif; letter-spacing: -0.02em; color: #14181f; }
+      .boot span { font: 500 13px/1.2 Arial, system-ui, sans-serif; letter-spacing: 0; color: #5d6776; }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <!-- shown for the first moments, until React replaces it: no blank white page while the script loads -->
+    <div id="root"><div class="boot" role="status">BriefReady<span>Loading…</span></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

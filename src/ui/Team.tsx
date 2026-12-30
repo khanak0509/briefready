@@ -43,7 +43,7 @@ export default function TeamDialog({ modal, onClose }: { modal: boolean; onClose
       <span className="grid place-items-center size-9 rounded-xl border border-line bg-surface shrink-0"><Logo size={22} /></span>
       <div className="min-w-0">
         <h2 id="team-title" className="text-[15px] font-semibold tracking-[-0.01em]">Built by team {TEAM.name}</h2>
-        <p className="text-[12.5px] text-ink-3">CodeOfDuty Hackathon · Round 2 · {TEAM.college}</p>
+        <p className={cn('text-[12.5px] text-ink-3', !modal && 'hidden sm:block')}>CodeOfDuty Hackathon · Round 2 · {TEAM.college}</p>
       </div>
       <button onClick={onClose} aria-label="Close" className="ml-auto -mr-1 -mt-1 grid place-items-center size-7 rounded-md text-ink-3 hover:bg-surface-2 shrink-0"><X size={16} /></button>
     </div>
@@ -75,7 +75,8 @@ export default function TeamDialog({ modal, onClose }: { modal: boolean; onClose
     <div role="dialog" aria-modal="false" data-team-card aria-labelledby="team-title"
       className="pointer-events-auto w-full max-w-[380px] rounded-2xl border border-line bg-canvas shadow-[var(--shadow-pop)] animate-pop-in overflow-hidden">
       {header}
-      <div className="flex flex-wrap gap-1.5 px-4 py-3">
+      <p className="sm:hidden px-4 pb-3 pt-1 text-[12.5px] text-ink-2">{TEAM.members.map((m) => m.name.split(' ')[0]).join(' · ')}</p>
+      <div className="hidden sm:flex flex-wrap gap-1.5 px-4 py-3">
         {TEAM.members.map((m) => (
           <span key={m.name} className={cn('inline-flex items-center gap-1.5 h-7 pl-1 pr-2.5 rounded-full border text-[13px] font-medium', m.lead ? 'border-accent-line bg-accent-soft text-[#7a4600]' : 'border-line bg-surface text-ink-2')}>
             <Avatar name={m.name} size={20} />{m.name}{m.lead && <span className="font-normal text-[11.5px]">· leader</span>}

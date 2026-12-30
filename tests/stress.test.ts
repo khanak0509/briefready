@@ -398,3 +398,15 @@ describe('UX test findings: booking is not paying', () => {
     expect(r.decisions.find((d) => d.id === 'online_payments')!.status).toBe('confirmed');
   });
 });
+
+
+describe('UX test findings: answers that fit the question', () => {
+  it('"share examples of the look" is not offered "I have a logo and colours"', () => {
+    const text = 'We run a juice bar and need a website. Make it modern and clean. Budget 30,000 rupees. Deadline 12 March 2027.';
+    const r = analyze(text, proposal('website', [item('i1', 'style', 'unclear', 'design_style', ['Make it modern and clean'])]));
+    const q = buildQuestions(r).find((x) => x.decisionId === 'design_style')!;
+    expect(q.kind).toBe('unclear');
+    expect(q.options.join('|')).not.toMatch(/logo and colou?rs/i);
+    expect(q.options.length).toBeGreaterThan(0);
+  });
+});

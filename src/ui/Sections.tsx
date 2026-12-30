@@ -74,7 +74,7 @@ export function Review({ result, activeKey, flash, onPick, onPickPoint }: Review
                     {STATUS_ICON[g]}
                     <span className="font-medium">{def.title}</span>
                     {/* "Word list" = the point came from the fixed vague-word / labelled-field rules, not the model */}
-                    {pts.some((p) => p.source === 'rules') && <Chip>Word list</Chip>}
+                    {pts.some((p) => p.source === 'rules') && <Chip>From a word list</Chip>}
                     {compact && <span className="text-ink-3 text-[13px] truncate">{def.why}</span>}
                   </div>
                   {pts.map((p) => (
@@ -83,7 +83,7 @@ export function Review({ result, activeKey, flash, onPick, onPickPoint }: Review
                         <q className="rounded-md bg-surface-2 px-1.5 py-0.5 text-[13.5px]">{p.quote}</q>
                         {p.polarity === 'excluded' && p.status === 'confirmed' && <Chip tone="purple">Not needed</Chip>}
                         {p.value?.raw && p.status === 'confirmed' && <Chip tone="neutral" className="font-mono text-[11.5px]">{p.value.raw}</Chip>}
-                        <Chip tone="neutral" icon={<ShieldCheck size={11} />}>{p.source === 'rules' ? 'found by rules' : 'quote verified'}</Chip>
+                        <Chip tone="neutral" icon={<ShieldCheck size={11} />}>{p.source === 'rules' ? 'matched by a rule' : 'quote verified'}</Chip>
                       </div>
                       {p.reasons.map((x) => <p key={x} className="text-[13px] text-yellow">{x}</p>)}
                       {p.readings.length > 0 && <p className="text-[12.5px] text-ink-3">Could mean: {p.readings.join(' · ')}</p>}
@@ -93,7 +93,7 @@ export function Review({ result, activeKey, flash, onPick, onPickPoint }: Review
                     <div className="mt-2 ml-6 space-y-1">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <q className="rounded-md bg-surface-2 px-1.5 py-0.5 text-[13.5px]">{result.source.slice(d.cue.start, d.cue.end).trim()}</q>
-                        <Chip>found by cue scan</Chip>
+                        <Chip>mentioned, not stated</Chip>
                       </div>
                       <p className="text-[13px] text-yellow">{d.negatedCue ? 'This looks like something the client does not need. Worth confirming.' : 'Mentioned, but nothing specific enough to settle it.'}</p>
                     </div>
@@ -109,7 +109,7 @@ export function Review({ result, activeKey, flash, onPick, onPickPoint }: Review
             ))}
             {g === 'unclear' && stray.map((p) => (
               <article key={p.id} className="card unclear px-4 py-3 hover:bg-surface cursor-pointer" tabIndex={0} onClick={() => onPickPoint(p)}>
-                <div className="flex items-center gap-2">{STATUS_ICON.unclear}<span className="font-medium">Vague wording</span><Chip>Word list</Chip></div>
+                <div className="flex items-center gap-2">{STATUS_ICON.unclear}<span className="font-medium">Vague wording</span><Chip>From a word list</Chip></div>
                 <div className="mt-2 ml-6 space-y-1">
                   <q className="rounded-md bg-surface-2 px-1.5 py-0.5 text-[13.5px]">{p.quote}</q>
                   {p.reasons.map((x) => <p key={x} className="text-[13px] text-yellow">{x}</p>)}

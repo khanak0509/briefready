@@ -222,7 +222,7 @@ export function buildQuestions(r: AnalysisResult): Question[] {
       }
     }
     out.push({
-      decisionId: d.id, title: def.title, text, options: d.status === 'unclear' && OWN_VALUE_ONLY.has(d.id) ? [] : def.options, priority: def.priority,
+      decisionId: d.id, title: def.title, text, options: d.status === 'unclear' && OWN_VALUE_ONLY.has(d.id) ? [] : d.status === 'unclear' && d.id === 'design_style' ? def.options.filter((o) => !/logo and colou?rs/i.test(o)) : def.options, priority: def.priority,
       group: GROUP[def.priority], kind: d.status === 'unclear' ? 'unclear' : 'missing', why: def.why,
     });
   }

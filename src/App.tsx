@@ -18,7 +18,7 @@ import { maskNoise } from './core/rules';
 import type { AnalysisResult, DecisionResult, Point, ProjectType, Proposal } from './core/types';
 import { analyze } from './core/verify';
 import { SAMPLES } from './samples';
-import { Button, Card, Chip, Drawer, Kbd, SectionTitle, Textarea, Bar, Avatar, Empty, cn } from './ui/kit';
+import { Button, Card, Chip, Drawer, Kbd, MOD_KEY, SectionTitle, Textarea, Bar, Avatar, Empty, cn } from './ui/kit';
 import Original from './ui/Original';
 import type { PaletteAction } from './ui/Palette';
 import { MOBILE_ICONS, MobileNav, Page, Sidebar } from './ui/Shell';
@@ -201,9 +201,10 @@ export default function App() {
 
   // On a phone the request card is taller than the screen and the result sits below it, so a finished analysis would
   // look like nothing happened. 767px is just under Tailwind's md breakpoint (the sidebar appears at 768). The 150 ms
-  // lets the skeleton be replaced by the real Review section first, otherwise #review does not exist yet.
+  // lets the skeleton be replaced by the real result first, otherwise #verdict does not exist yet. It lands on the verdict
+  // card ("Needs answers", decisions settled), not on the Review list 1,300 px further down (UX test).
   const showResultOnPhone = () => {
-    if (window.matchMedia?.('(max-width: 767px)').matches) setTimeout(() => document.getElementById('review')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
+    if (window.matchMedia?.('(max-width: 767px)').matches) setTimeout(() => document.getElementById('verdict')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
   };
 
   // Team credit, first visit only. A modal on load blocked the page and covered the sample (judges open the link cold),
@@ -248,7 +249,7 @@ export default function App() {
     setText(s.text); setAnalysedText(s.text); setProposal(s.proposal); setTypeSel('auto'); setSampleId(s.id);
     setResult(analyze(s.text, s.proposal)); setPhase('done'); setEditing(false);
     setEdits({}); setChecks({}); setPicked({}); setActive([]); setActiveDecision(null);
-    setBanner({ kind: 'sample', msg: `Cached sample: “${s.name}”. Click any highlight to trace it, or paste your own request.` });
+    setBanner({ kind: 'sample', msg: `Cached sample: “${s.name}”. Click or tap any highlight to trace it, or paste your own request.` });
   };
   // "Clear" and "Analyse a request": start over completely. Tester 2 pressed Clear and the old bakery review, the
   // restored-draft banner and the old edits stayed behind. Pinned by 'Clear starts over: no old review, banner or edits'.
@@ -340,7 +341,7 @@ export default function App() {
 
   // Rebuilt every render (cheap), but only handed to the lazy palette while it is open.
   const palette: PaletteAction[] = [
-    { id: 'run', group: 'Actions', label: 'Analyse the request', icon: <Play size={15} />, hint: '⌘↵', run: () => void run() },
+    { id: 'run', group: 'Actions', label: 'Analyse the request', icon: <Play size={15} />, hint: `${MOD_KEY}↵`, run: () => void run() },
     { id: 'new', group: 'Actions', label: 'New request (paste your own)', icon: <PencilLine size={15} />, run: newRequest },
     { id: 'wa', group: 'Copy', label: 'Copy questions for WhatsApp', icon: <MessageSquareText size={15} />, run: () => void copy('WhatsApp message', wa) },
     { id: 'em', group: 'Copy', label: 'Copy questions as email', icon: <Mail size={15} />, run: () => void copy('Email', em) },
@@ -357,6 +358,7 @@ export default function App() {
 
   return (
     <>
+      <a href="#request" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[80] focus:rounded-lg focus:bg-ink focus:px-3 focus:py-2 focus:text-[13px] focus:font-medium focus:text-white">Skip to the request</a>
       <div className="flex min-h-dvh">
         <Sidebar
           view="workspace" samples={SAMPLES.map((x) => ({ id: x.id, name: x.name, active: x.id === sampleId }))}
@@ -367,7 +369,7 @@ export default function App() {
             crumbs={[{ label: 'Workspace' }, { label: title }]}
             actions={
               <>
-                <button onClick={() => setTeam('modal')} aria-label="About the team" className="md:hidden grid place-items-center size-8 rounded-lg text-ink-3 hover:bg-surface-2"><Info size={16} /></button>
+                <button onClick={() => setTeam('modal')} aria-label="About the team" className="md:hidden grid place-items-center size-10 rounded-lg text-ink-3 hover:bg-surface-2"><Info size={16} /></button>
                 <Button size="sm" className="hidden sm:inline-flex" disabled={nothing || loading} icon={<ClipboardCopy size={14} />} onClick={() => void copy('Brief', md)}>Copy brief</Button>
                 <Button size="sm" variant="primary" disabled={nothing || loading} icon={<MessageSquareText size={14} />} onClick={() => void copy('WhatsApp message', wa)}>Copy questions</Button>
               </>
@@ -454,7 +456,7 @@ export default function App() {
                         <Button variant="primary" onClick={() => void run()} disabled={phase === 'rules'} icon={<Play size={13} />}>
                           {phase === 'rules' ? 'Analysing…' : 'Analyse'}
                         </Button>
-                        <span className="hidden sm:flex items-center gap-0.5"><Kbd>⌘</Kbd><Kbd>↵</Kbd></span>
+                        <span className="hidden sm:flex items-center gap-0.5"><Kbd>{MOD_KEY}</Kbd><Kbd>↵</Kbd></span>
                         {analysedText && <Button variant="ghost" onClick={() => { setText(analysedText); setEditing(false); }}>Cancel</Button>}
                         {text && <Button variant="ghost" icon={<Trash2 size={13} />} onClick={newRequest}>Clear</Button>}
                         <div className="ml-auto flex flex-wrap gap-1.5">
@@ -470,7 +472,7 @@ export default function App() {
                         <span className="inline-flex items-center gap-1.5"><span className="inline-block w-4 h-[3px] rounded bg-green-line" />confirmed</span>
                         <span className="inline-flex items-center gap-1.5"><span className="inline-block w-4 h-[3px] rounded bg-yellow-line" />unclear</span>
                         <span className="inline-flex items-center gap-1.5"><span className="inline-block w-4 border-t border-dotted border-ink-4" />ignored (chat headers, quoted emails, signatures)</span>
-                        <span className="ml-auto text-ink-4">Click a highlight to find its point</span>
+                        <span className="ml-auto text-ink-4">Click or tap a highlight to find its point</span>
                       </div>
                     </>
                   )}
@@ -497,7 +499,7 @@ export default function App() {
                     </Card>
                   ) : (
                     <>
-                  <Card className="p-3 space-y-3">
+                  <Card id="verdict" className="p-3 space-y-3 scroll-mt-16">
                     <div className={cn('flex items-start gap-2.5 rounded-lg border px-3 py-2.5', blocked ? 'bg-yellow-bg border-yellow-line text-yellow' : 'bg-green-bg border-green-line text-green')}>
                       {blocked ? <TriangleAlert size={18} className="mt-0.5 shrink-0" /> : <CheckCircle2 size={18} className="mt-0.5 shrink-0 animate-pop-in" />}
                       <div>
@@ -519,7 +521,7 @@ export default function App() {
                     <div className="rounded-lg bg-surface px-3 py-2.5 text-[12.5px] space-y-1.5">
                       <div className="flex items-center gap-1.5 font-medium text-ink-2"><ShieldCheck size={14} className="text-green" /> Checked by code, in your browser</div>
                       {result.mode === 'full' ? (
-                        <p className="text-ink-3">The model proposed <b className="text-ink">{s.proposed}</b> points: {s.passed} passed, {s.corrected} corrected, {s.moved} moved to Unclear, {s.dropped} dropped, {s.rejected} rejected.</p>
+                        <p className="text-ink-3">The model proposed <b className="text-ink">{s.proposed}</b> {s.proposed === 1 ? 'point' : 'points'}: {s.passed} passed, {s.corrected} corrected, {s.moved} moved to Unclear, {s.dropped} dropped, {s.rejected} rejected.</p>
                       ) : (
                         <p className="text-ink-3">Rules-only: vague words and labelled fields come from fixed lists. No model was used.</p>
                       )}
@@ -627,7 +629,7 @@ export default function App() {
       ]} />
       {/* Mounted only while open, so the chunk is requested on first use. A failed chunk closes it and toasts. */}
       {paletteOpen && (
-        <ErrorBoundary onError={() => { setPaletteOpen(false); toast.error('Quick actions could not load. Check your connection and try ⌘K again.'); }} fallback={() => null}>
+        <ErrorBoundary onError={() => { setPaletteOpen(false); toast.error('Quick actions could not load. Check your connection and try ' + MOD_KEY + 'K again.'); }} fallback={() => null}>
           <Suspense fallback={null}><CommandPalette setOpen={setPaletteOpen} actions={palette} /></Suspense>
         </ErrorBoundary>
       )}
@@ -652,7 +654,7 @@ export default function App() {
           <ol className="space-y-3 text-[14px]">
             {[
               ['Paste', 'the client\'s message: plain text, an email or a copied WhatsApp chat. Chat headers, quoted emails and signatures are ignored.'],
-              ['Review', 'every point is Confirmed, Unclear or Missing. Confirmed and Unclear points carry the client\'s exact words. Click a highlight to find its point, or a point to find its words.'],
+              ['Review', 'the result: every point is Confirmed, Unclear or Missing. Confirmed and Unclear points carry the client\'s exact words. Click or tap a highlight to find its point, or a point to find its words.'],
               ['Edit', 'the brief. It contains only verified quotes; everything else says “To be confirmed”. Your edits are tagged User-edited.'],
               ['Send', 'the questions: copy them as a WhatsApp message or email. Nothing is sent automatically.'],
             ].map(([h, b], i) => (

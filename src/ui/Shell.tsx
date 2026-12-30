@@ -2,7 +2,7 @@
 // The sidebar is also where the cached samples live, so a visitor can switch examples without pasting anything.
 import { ChevronRight, FileText, HelpCircle, ListChecks, MessageSquareText, PanelLeftClose, PanelLeftOpen, PencilLine, Search, ShieldCheck, Sparkles, Users } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
-import { Avatar, Kbd, cn } from './kit';
+import { Avatar, Kbd, MOD_KEY, cn } from './kit';
 
 export function Logo({ size = 22 }: { size?: number }) {
   // a document with a checked quote: ink outline, accent tick
@@ -60,7 +60,7 @@ export function Sidebar({ samples, onSample, onNew, onHow, onProof, onPalette, o
           </button>
         ) : (
           <button onClick={onPalette} className="w-full flex items-center gap-2 h-8 px-2 rounded-lg border border-line bg-canvas text-ink-3 text-[13px] shadow-xs hover:border-[#d5d9df] transition-colors">
-            <Search size={14} /> Quick actions <span className="ml-auto flex gap-0.5"><Kbd>⌘</Kbd><Kbd>K</Kbd></span>
+            <Search size={14} /> Quick actions <span className="ml-auto flex gap-0.5"><Kbd>{MOD_KEY}</Kbd><Kbd>K</Kbd></span>
           </button>
         )}
       </div>

@@ -12,6 +12,17 @@
  * browser never fetches it for other scripts. The rupee sign U+20B9 is outside it and falls back to the system font:
  * acceptable, because the digits next to it are still Inter. font-display: swap shows text at once in the fallback.
  */
+/* While Inter downloads, text is drawn in Arial stretched to Inter's width and line height, so nothing reflows when the real font
+   arrives (the UX test measured a 0.28 layout shift on load: the hero heading went from 2 lines to 3). The numbers are
+   the usual Arial-for-Inter match. */
+@font-face {
+  font-family: "Inter Fallback";
+  src: local("Arial");
+  size-adjust: 107.12%;
+  ascent-override: 90.2%;
+  descent-override: 22.48%;
+  line-gap-override: 0%;
+}
 @font-face {
   font-family: "Inter Variable";
   font-style: normal;
@@ -22,7 +33,7 @@
 }
 
 @theme {
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter Variable", "Inter Fallback", ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   /*
