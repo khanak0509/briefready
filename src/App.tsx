@@ -23,6 +23,7 @@ import Original from './ui/Original';
 import type { PaletteAction } from './ui/Palette';
 import { MOBILE_ICONS, MobileNav, Page, Sidebar } from './ui/Shell';
 import { Brief, Checklist, Proof, Questions, Review } from './ui/Sections';
+import { Thinking } from './ui/Thinking';
 import TeamDialog from './ui/Team';
 import ErrorBoundary from './ui/ErrorBoundary';
 
@@ -318,7 +319,7 @@ export default function App() {
   });
   const md = briefMarkdown(result, finalLines, checklistOut);
   const copy = async (label: string, value: string) => {
-    if (await copyText(value)) toast.success(`${label} copied`); else toast.error('Copy failed. Select the text and copy it manually.');
+    if (await copyText(value)) toast.success(label === 'Brief' ? 'Brief copied' : `${label} copied. Your move.`); else toast.error('Copy failed. Select the text and copy it manually.');
   };
 
   const empty = result.points.length === 0 && result.decisions.every((d) => d.status === 'missing');
@@ -498,7 +499,7 @@ export default function App() {
                     <>
                   <Card className="p-3 space-y-3">
                     <div className={cn('flex items-start gap-2.5 rounded-lg border px-3 py-2.5', blocked ? 'bg-yellow-bg border-yellow-line text-yellow' : 'bg-green-bg border-green-line text-green')}>
-                      {blocked ? <TriangleAlert size={18} className="mt-0.5 shrink-0" /> : <CheckCircle2 size={18} className="mt-0.5 shrink-0" />}
+                      {blocked ? <TriangleAlert size={18} className="mt-0.5 shrink-0" /> : <CheckCircle2 size={18} className="mt-0.5 shrink-0 animate-pop-in" />}
                       <div>
                         <div className="font-semibold text-[15px]">{empty ? 'Nothing to review yet' : blocked ? 'Needs answers' : 'Ready to start'}</div>
                         <div className="text-[12.5px] opacity-90">{empty ? 'Paste a project request.' : blocked ? `Blocking: ${blockers.join(', ')}` : 'Scope, price and deadline are settled.'}</div>
@@ -550,7 +551,7 @@ export default function App() {
                           {[0, 1, 2, 3].map((i) => (
                             <div key={i} className="space-y-2"><div className="skeleton h-4 w-40" /><div className="skeleton h-6" style={{ width: `${85 - i * 10}%` }} /></div>
                           ))}
-                          <p className="text-[12.5px] text-ink-3">The model is reading your request. Every quote it finds is checked against your text before it is shown.</p>
+                          <Thinking />
                         </Card>
                       </section>
                     </div>
@@ -571,12 +572,12 @@ export default function App() {
                       action={<Button variant="primary" onClick={() => setEditing(true)}>Edit the text</Button>} /></Card>
                   ) : (
                     <>
-                      <section id="review" className="scroll-mt-16">
+                      <section id="review" className="scroll-mt-16 animate-rise" style={{ animationDelay: '0ms' }}>
                         <SectionTitle action={<button onClick={() => document.getElementById('brief')?.scrollIntoView({ behavior: 'smooth', block: 'start' })} className="text-[12.5px] text-ink-3 hover:text-ink underline underline-offset-2 decoration-ink-4 inline-flex items-center gap-1"><PencilLine size={12} />Fill in or edit the brief ↓</button>}>Review</SectionTitle>
                         <Review result={result} activeKey={activeDecision ? `d:${activeDecision}` : null} flash={flash} onPick={(d) => focusDecision(d)} onPickPoint={onPickPoint} />
                       </section>
 
-                      <section id="brief" className="scroll-mt-16">
+                      <section id="brief" className="scroll-mt-16 animate-rise" style={{ animationDelay: '90ms' }}>
                         <SectionTitle action={
                           <span className="flex items-center gap-1.5">
                             <span className="hidden md:inline text-[12px] text-ink-4 mr-1">Built only from verified quotes. Edit any line.</span>
@@ -592,7 +593,7 @@ export default function App() {
                         </Card>
                       </section>
 
-                      <section id="questions" className="scroll-mt-16">
+                      <section id="questions" className="scroll-mt-16 animate-rise" style={{ animationDelay: '180ms' }}>
                         <SectionTitle>Questions for the client</SectionTitle>
                         <Card className="overflow-hidden">
                           <Questions qs={openQuestions} selected={picked} onToggle={(id, v) => setPicked((p) => ({ ...p, [id]: v }))} />

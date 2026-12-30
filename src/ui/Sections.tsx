@@ -220,7 +220,7 @@ const GROUPS: Record<string, { title: string; tone: Tone }> = {
   nice: { title: 'Nice to settle', tone: 'neutral' },
 };
 export function Questions({ qs, selected, onToggle }: { qs: Question[]; selected: Record<string, boolean>; onToggle: (id: string, v: boolean) => void }) {
-  if (!qs.length) return <p className="px-4 py-6 text-ink-3">Nothing left to ask. Every decision on the checklist is settled.</p>;
+  if (!qs.length) return <p className="px-4 py-6 text-ink-3">Nothing left to ask. Every decision is settled, so go and start the work.</p>;
   let n = 0; // running number across groups, so the list reads 1..k exactly as the WhatsApp message will
   return (
     <div>
