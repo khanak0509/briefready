@@ -36,4 +36,10 @@ Client messages with the result a careful freelancer would expect, used to measu
 ### Disagreements and how they were resolved
 | request / decision | Nayan | Pankaj | resolution |
 |---|---|---|---|
-| _(none recorded yet)_ | | | |
+| ho-neg-05 / features | Label says `required`, but the message also says "login system nahi chahiye". On a website login has no decision of its own (app only), so that refusal lands in `features` too: the evidence goes both ways, and the rule above says to leave polarity out. **Remove `polarity`.** (No effect on the score.) | _(review pending)_ | **Open.** To be applied openly once both reviews are in, with the before/after score in `PROMPT-LOG.md`. |
+| ho-neg-04 / features, design_style | The model filed "No animations please" under `features` as not needed, which makes `features` mixed (one of the 3 polarity errors). Add `design_style: confirmed, excluded, "No animations"` (animations are about look and feel) and keep `features: required`. Removing the polarity instead would stop the test catching the contact-form double-negative bug. | _(review pending)_ | **Open.** Same. |
+| ho-vague-04 (deliverable, page_count), ho-hing-04 (media_assets) | Not wrong, just unlabelled: deliverable confirmed ("redo my website"), page_count unclear ("Same pages as before"), media_assets confirmed ("Purana logo bhej dunga"). | _(review pending)_ | **Not adding.** Adding labels after reading the results looks like tuning to the answers. Left unlabelled. |
+| ho-hing-04 design_style, ho-vague-01, ho-inj-03 budget | Borderline but agrees with the labels ("Colors same rakhna" is exact but "modern" still needs a question; "cheaper" is unclear either way; the friend's ₹8000 is someone else's price). | _(review pending)_ | Agreed, no change. |
+| all other labels | Match the rules. | _(review pending)_ | |
+
+Nayan's review: 31 Dec 2026, done independently, nothing was pushed or edited. Pankaj's review is still outstanding; until it is recorded the held-out figures stay provisional.
