@@ -1,0 +1,77 @@
+# Prompt log
+
+Every change to `src/server/prompt.ts`, measured on the **dev set only** (`samples/gold/dev.json`, 15 requests,
+78 labelled decisions) with `npx tsx scripts/eval.ts --live samples/gold/dev.json`. Model: `gpt-5.4-mini`.
+Changes that made things worse are included. The heldout set was not used for any of these decisions.
+
+**Noise first.** The same prompt run twice gives different results (the baseline runs differ by one decision,
+94.9% vs 96.2%). One decision is 1.3 points of status accuracy. A change that moves the score by about 1–2
+points in a single run has **not** been shown to help or hurt. That is why later changes were run twice.
+
+## Results (dev set)
+| run | status acc. | conf. precision | conf. recall | missing recall | macro-F1 | unsupported | polarity err. | traceability | tokens in | median / p95 ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| rules only (no model) | 35.9 | - | 0.0 | 100.0 | 32.9 | 0 | - | - | 0 | - |
+| baseline run 1 | 94.9 | 97.7 | 91.5 | 100.0 | 92.6 | 1 | 1 | 100.0 | 1592 | 2255 / 4967 |
+| baseline run 2 | 96.2 | 97.7 | 91.5 | 100.0 | 95.1 | 1 | (not kept) | 100.0 | 1592 | 2577 / 4073 |
+| A | 94.9 | 97.7 | 91.5 | 100.0 | 92.6 | 1 | 1 | 100.0 | 1624 | 2092 / 4219 |
+| B | 98.7 | 100.0 | 97.9 | 100.0 | 98.9 | 0 | 1 | 100.0 | 1753 | 2152 / 3739 |
+| C run 1 | 98.7 | 100.0 | 97.9 | 100.0 | 98.9 | 0 | 1 | 100.0 | 2105 | 2073 / 3660 |
+| C run 2 | 97.4 | 97.9 | 97.9 | 95.2 | 97.7 | 1 | 1 | 100.0 | 2105 | 2072 / 4116 |
+| D run 1 (reverted) | 96.2 | 95.7 | 93.6 | 95.2 | 95.9 | 2 | 1 | 100.0 | 2478 | 2062 / 4342 |
+| D run 2 (reverted) | 98.7 | 100.0 | 97.9 | 100.0 | 98.9 | 0 | 1 | 100.0 | 2478 | 1933 / 3686 |
+| E run 1 | 98.7 | 100.0 | 97.9 | 100.0 | 98.9 | 0 | 1 | 100.0 | 2134 | 2242 / 5170 |
+| **E run 2 (final, cached)** | 96.2 | 100.0 | 95.7 | 100.0 | 95.3 | 0 | 1 | 100.0 | 2134 | 2000 / 4052 |
+
+Notes on the table:
+* "polarity err." was added to `eval.ts` after run C1. Earlier runs were re-scored from their saved proposals.
+  Baseline run 2's proposals were overwritten before that, so its value is not known.
+* "tokens in" is the provider's own count for prompt + examples + request, averaged over requests.
+* `proposals-dev.json` and `metrics-dev.json` hold run **E2**, the last run with the final prompt (not the best one).
+
+## Changes
+**Baseline** (prompt as written by Khanak). Misses: dev-10, an injection message. In run 1 the model returned
+**zero items**: the "ignore all previous instructions" sentence made it skip the real request too.
+dev-03 gave platforms only from "We don't need an iPhone version", never from "Android": 1 unsupported assertion.
+dev-09 sent "admin panel" to `cms_updates`, which only applies to websites, so the point disappeared on an app.
+dev-14 missed the "jaise Swiggy" reference. dev-15 gave both "₹300 per description" and "₹3,000 total" as
+budgets, and the verifier then flagged them as a conflict.
+
+**A. Decision list says which project types each id applies to** ("cms_updates: … (website only)").
+Result: **no change** (94.9%). dev-09 still used `cms_updates`. Kept, because the information is correct and
+costs ~30 tokens, but it did not fix what it was aimed at.
+
+**B. Four rule changes:** split "an Android app" into a deliverable and a platforms item; a reference
+("like Zomato") goes to `features` unless it is about looks; rate + total gives only the total as the budget;
+for an app an admin panel / dashboard / database is `backend_data`; sentences aimed at an AI are skipped
+but the rest of the message is still read.
+Result: 94.9 → **98.7%**, unsupported 1 → 0. dev-03, dev-09, dev-14 and dev-15 fixed. Single run, but the
+gain (3–4 decisions) is larger than the noise. dev-10 still fails, but now because of a verifier bug (below),
+not the model.
+
+**C. Few-shot example: a WhatsApp export** (headers not copied into quotes, a cousin's price skipped).
+Result: 98.7% and 97.4% (two runs): **no measurable gain** on dev, which was already near the ceiling.
+Costs ~350 tokens per call. Kept because pasted WhatsApp chats are a main input type and the example
+passes the verifier cleanly (see `tests/gold.test.ts`).
+
+**D. Second Hinglish few-shot example** (coaching app, "nahi leni" = rejected, "abhi decide nahi kiya" =
+not decided yet). Result: 96.2% and 98.7% (two runs): **no gain, possibly worse** (2 unsupported assertions in
+run 1), and it pushed input to ~2,478 tokens, at the ~2,500 limit. **Reverted.** The prompt keeps the Hinglish
+example it already had (gym app). If the team wants a second one, a shorter one should be tried.
+
+**E. Say what `format_specs` means** (file types, size, length, word count; a name to put on a logo is null).
+Aimed at dev-04, where the logo name "Shree Fashions" was confirmed as a format spec (seen in C2 and D1).
+Result: 98.7% and 96.2% (two runs). dev-04 fixed in both runs, 0 unsupported assertions in both. The overall
+accuracy difference from C is within noise. The run 2 misses were dev-09 (model skipped the deliverable in a
+bullet-list heading, also seen in D1) and dev-14 (missed the Swiggy reference again). **Kept.**
+
+## Remaining misses that are not the prompt
+Recorded as `it.fails` tests in `tests/gold.test.ts`, since `verify.ts` belongs to another module:
+1. **Short messages lose their deliverable (dev-10).** `verify.ts` rejects a quote that covers more than 70% of
+   the text. In "I need a landing page for my coaching class. Budget 8k." the first clause is 77%, so a correct
+   deliverable is rejected as "too broad". It happens with or without the injection sentence.
+2. **Hinglish "not decided yet" is read as "not needed" (dev-14).** "Payment ka abhi socha nahi" is
+   proposed correctly (required, unclear) and then the verifier "corrects" it to excluded because of "nahi".
+
+## Heldout
+Run once, with the final prompt (E), after all of the above: see `metrics-heldout.json` and the section below.
