@@ -47,10 +47,22 @@ export function fewShot(): { user: string; assistant: string }[] {
       { spans: ['Android pe pehle'], id: 'i5', kind: 'scope', polarity: 'required', label: 'confirmed', decisionId: 'platforms', value: null },
     ],
   };
+  // WhatsApp export: copy quotes without the "[date, time] Name:" headers; skip someone else's price
+  const ex3 = "[3/1/27, 11:20 am] Sunita: Hi\n[3/1/27, 11:21 am] Sunita: need a website for my tiffin service\n[3/1/27, 11:21 am] Sunita: <Media omitted>\n[3/1/27, 11:22 am] Sunita: menu page and contact page are a must\n[3/1/27, 11:24 am] Sunita: budget 10k, by 25 Jan\n[3/1/27, 11:25 am] Sunita: my cousin's site cost 4000 only";
+  const out3 = {
+    projectType: 'website',
+    items: [
+      { spans: ['need a website for my tiffin service'], id: 'i1', kind: 'deliverable', polarity: 'required', label: 'confirmed', decisionId: 'deliverable', value: null },
+      { spans: ['menu page and contact page are a must'], id: 'i2', kind: 'scope', polarity: 'required', label: 'confirmed', decisionId: 'page_names', value: { type: 'list', raw: 'menu page and contact page' } },
+      { spans: ['budget 10k'], id: 'i3', kind: 'budget', polarity: 'required', label: 'confirmed', decisionId: 'budget', value: { type: 'money', raw: '10k' } },
+      { spans: ['by 25 Jan'], id: 'i4', kind: 'date', polarity: 'required', label: 'confirmed', decisionId: 'deadline', value: { type: 'date', raw: '25 Jan' } },
+    ],
+  };
   const wrap = (t: string) => `<${BOUNDARY}>\n${t}\n</${BOUNDARY}>`;
   return [
     { user: wrap(ex1), assistant: JSON.stringify(out1) },
     { user: wrap(ex2), assistant: JSON.stringify(out2) },
+    { user: wrap(ex3), assistant: JSON.stringify(out3) },
   ];
 }
 
