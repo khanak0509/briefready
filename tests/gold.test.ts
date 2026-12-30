@@ -156,6 +156,23 @@ describe('known verifier bugs: "not decided yet" in Hinglish', () => {
   });
 });
 
+describe('known verifier bugs found by the heldout run (reworded, not the heldout texts)', () => {
+  it.fails('the negation in "I don\'t want a form" reaches past ", obviously" into "include one"', () => {
+    // with ", please include one" the negation correctly stops at the comma; with ", obviously include one" it does not
+    const text = "Need a site for my yoga studio. It's not that I don't want a booking form, obviously include one.";
+    const r = analyze(text, proposal('website', [item('i1', 'feature', 'confirmed', 'features', ['include one'])]));
+    expect(r.proof[0].outcome).toBe('passed');
+    expect(r.points.find((p) => p.decisionId === 'features')!.polarity).toBe('required');
+  });
+  it.fails('a Hinglish limit "₹30,000 se zyada nahi" is flagged as vague because of "zyada"', () => {
+    const text = 'Ek website chahiye. Budget ₹30,000 se zyada nahi.';
+    const r = analyze(text, proposal('website', [
+      item('i1', 'budget', 'confirmed', 'budget', ['Budget ₹30,000 se zyada nahi'], { value: ['money', '₹30,000'] }),
+    ]));
+    expect(r.decisions.find((d) => d.id === 'budget')!.status).toBe('confirmed');
+  });
+});
+
 describe('prompt few-shot examples', () => {
   // A few-shot example with a quote the verifier would reject teaches the model to write bad quotes.
   for (const [i, s] of fewShot().entries()) {
