@@ -141,18 +141,24 @@ Later checker fixes from Nayan's and Pankaj's break-it tests (`docs/USER-TESTS.m
 ## A second checker fix, and the baseline on the same set (30 Dec 2026, night)
 An outside review pointed out two things worth fixing. (1) The no-model baseline had only been measured on the dev set, so it was
 not comparable with the held-out figures: on the **held-out set it scores 29.8% (39 of 131), with nothing Confirmed**
-(`npx tsx scripts/eval.ts --rules samples/gold/heldout.json`). (2) Three decisions were still wrongly Confirmed. Two had the same
+(`npx tsx scripts/eval.ts --rules samples/gold/heldout.json`). (2) Several decisions were still wrongly Confirmed. Two had the same
 cause: a settled colour ("Colors same rakhna", "but in pink") made the whole *look and feel* decision Confirmed while the style
 itself ("modern", "like this one") was still open. Rule now: a look-and-feel decision with any unsettled point stays Unclear
-(pinned by `tests/stress.test.ts`). The third, `ho-neg-04`, is a model miss: it joined "include one" and "No animations please" into one
-item, so it stays a known miss.
+(pinned by `tests/stress.test.ts`). Two stay as known misses: `ho-neg-04` (the model joined "include one" and "No animations please" into one item)
+and `ho-neg-03` (a self-correction, "Budget ₹10,000", which is Round 3 improvement C).
 
-| held-out set (same saved model replies) | decisions | status acc. | conf. precision | wrongly Confirmed | traceability |
+| held-out set (same saved model replies) | decisions | status acc. | conf. precision | wrong Confirmed decisions | traceability (Confirmed quotes) |
 |---|---|---|---|---|---|
-| first live run, original labels | 130 | 93.8 | 94.0 | 4 | 93 of 93 |
-| after the first checker fixes and two label corrections | 131 | 93.9 | 95.2 | 3 | 94 of 94 |
-| after the look-and-feel fix | 131 | **95.4** | **97.6** | **1** | 92 of 92 |
+| first live run, original labels | 130 | 93.8 | 94.0 (78 of 83) | 5 | 93 of 93 |
+| after the first checker fixes and two label corrections | 131 | 93.9 | 95.2 (80 of 84) | 4 | 94 of 94 |
+| after the look-and-feel fix | 131 | **95.4** | **97.6** (80 of 82) | **2** | 92 of 92 |
 | no model at all (rules only) | 131 | 29.8 | none Confirmed | 0 | n/a |
+
+"Wrong Confirmed decisions" counts every Confirmed decision that is not right: expected Unclear, or the right status with the wrong quote or meaning.
+First run, the five: `ho-neg-03/budget`, `ho-hing-04/design_style` and `ho-inj-03/design_style` (expected Unclear), and `ho-neg-02/budget`
+(a limit, "80k, not more", read as also excluded) and `ho-neg-04/features` (two statements joined): right status, wrong meaning.
+Now: `ho-neg-03/budget` and `ho-neg-04/features`. The 93 Confirmed *quotes* sit behind the 83 Confirmed *decisions*: a decision can have several quotes.
+(The earlier "wrongly Confirmed" column in this table counted a narrower thing and understated the errors; this one is the full count.)
 
 **The last model row is not a clean test:** the fix was made after reading this set's errors. The first row is the clean one.
 Dev set unchanged (97.4%, 100% precision).
