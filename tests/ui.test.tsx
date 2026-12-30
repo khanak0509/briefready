@@ -265,3 +265,44 @@ describe('failure containment', () => {
     expect(screen.getByRole('button', { name: /try again/i })).toBeTruthy();
   });
 });
+
+describe('stale state from an earlier request', () => {
+  it('a saved draft is offered, not applied: the first screen is the usual sample', () => {
+    localStorage.setItem('briefready.draft', JSON.stringify({ text: 'A yoga studio needs a booking app, budget around 60k.', edits: { budget: 'ghost' } }));
+    render(<App />);
+    expect(screen.getByText(/cached sample result/i)).toBeTruthy();
+    expect(screen.getByText(/draft of your last request is saved/i)).toBeTruthy();
+    expect(screen.queryByText(/filled in by you/i)).toBeNull(); // old edits are never carried over
+    fireEvent.click(screen.getByRole('button', { name: /restore it/i }));
+    expect(textarea().value).toMatch(/yoga studio/);
+    expect(screen.queryByText(/cached sample result/i)).toBeNull();
+  });
+  it('Clear starts over: no old review, banner or edits stay behind', () => {
+    render(<App />);
+    fireEvent.change(screen.getByLabelText('Deadline'), { target: { value: 'Before 20 March' } });
+    expect(screen.getByText(/filled in by you/i)).toBeTruthy();
+    openEditor();
+    fireEvent.click(screen.getByRole('button', { name: /^clear$/i }));
+    expect(screen.queryByText(/filled in by you/i)).toBeNull();
+    expect(screen.queryByText(/cached sample result/i)).toBeNull();
+    expect(screen.queryByLabelText('Deadline')).toBeNull();
+  });
+  it('lines filled in for one request do not follow you to the next', async () => {
+    const s = SAMPLES[0];
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ proposal: SAMPLES[1].proposal, model: 'test', ms: 900, cached: false }) }));
+    render(<App />);
+    fireEvent.change(screen.getByLabelText('Deadline'), { target: { value: 'Before 20 March' } });
+    openEditor();
+    fireEvent.change(textarea(), { target: { value: SAMPLES[1].text } });
+    fireEvent.click(analyseBtn());
+    await waitFor(() => expect(screen.getByText(/model result merged/i)).toBeTruthy());
+    expect(screen.queryByText(/filled in by you/i)).toBeNull();
+    expect(s).toBeTruthy();
+  });
+  it('the deliverables checklist shows what you filled in', () => {
+    render(<App />);
+    fireEvent.change(screen.getByLabelText('Rounds of changes'), { target: { value: '2 rounds per item' } });
+    const box = screen.getByLabelText(/Rounds of changes: 2 rounds per item/) as HTMLInputElement;
+    expect(box.checked).toBe(true);
+  });
+});

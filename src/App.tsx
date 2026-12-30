@@ -67,23 +67,20 @@ export default function App() {
   const effectiveType = typeSel === 'auto' ? undefined : typeSel;
   const sample = SAMPLES.find((s) => s.id === sampleId) ?? null;
 
-  // restore a saved draft (stays on this device only)
+  // A draft of your own request is kept on this device only. It is offered, never applied by itself: the first screen
+  // stays the same for everyone, and a restored text is never shown next to the results of some other request.
+  const [draftOffer, setDraftOffer] = useState<string | null>(null);
   useEffect(() => {
     try {
-      const raw = localStorage.getItem('briefready.draft');
-      if (!raw) return;
-      const d = JSON.parse(raw) as { text?: string; edits?: Record<string, string> };
-      if (typeof d.text === 'string' && d.text.trim() && d.text !== first.text) {
-        setText(d.text); setSampleId(null); setEditing(true);
-        setBanner({ kind: 'warn', msg: 'Your last draft was restored. Press Analyse to review it again.' });
-      }
-      if (d.edits) setEdits(d.edits);
+      const d = JSON.parse(localStorage.getItem('briefready.draft') ?? 'null') as { text?: string } | null;
+      if (d && typeof d.text === 'string' && d.text.trim().length > 3 && !SAMPLES.some((x) => x.text === d.text)) setDraftOffer(d.text);
     } catch { /* ignore */ }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
-    try { localStorage.setItem('briefready.draft', JSON.stringify({ text, edits })); } catch { /* storage may be blocked */ }
-  }, [text, edits]);
+    try {
+      if (!sampleId && text.trim().length > 3) localStorage.setItem('briefready.draft', JSON.stringify({ text }));
+    } catch { /* storage may be blocked */ }
+  }, [text, sampleId]);
 
   useEffect(() => {
     if (!scrollOriginal.current) return;
@@ -98,7 +95,8 @@ export default function App() {
     abortRef.current?.abort();
     const ctl = new AbortController();
     abortRef.current = ctl;
-    setAnalysedText(text); setSampleId(null); setEditing(false); setHero(false);
+    if (text !== analysedText) { setEdits({}); setChecks({}); setPicked({}); } // lines you filled in belong to the old request
+    setAnalysedText(text); setSampleId(null); setEditing(false); setHero(false); setDraftOffer(null);
     setActive([]); setActiveDecision(null); setProposal(null);
     setResult(analyze(t, null, { projectType: effectiveType }));
     const over = text.length > MAX ? ` Only the first ${MAX.toLocaleString()} characters were used.` : '';
@@ -124,7 +122,7 @@ export default function App() {
       setPhase('failed'); showResultOnPhone();
       setBanner({ kind: 'warn', msg: `${API_MESSAGES[code] ?? 'The model is unavailable'}, so this is the rules-only result: vague words, labelled fields and the checklist. Features and responsibilities need the model.${over}` });
     } finally { clearTimeout(timer); }
-  }, [text, keepLocal, effectiveType]);
+  }, [text, analysedText, keepLocal, effectiveType]);
 
   useEffect(() => {
     const h = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); void run(); } };
@@ -207,7 +205,11 @@ export default function App() {
   const chosen = openQuestions.filter((q) => picked[q.decisionId] ?? q.priority <= 2);
   const wa = questionsText(chosen, 'whatsapp');
   const em = questionsText(chosen, 'email');
-  const checklistOut = checklist.map((c) => ({ ...c, done: checks[c.decisionId] ?? c.done }));
+  const checklistOut = checklist.map((c) => {
+    if (!filledIds.has(c.decisionId)) return { ...c, done: checks[c.decisionId] ?? c.done };
+    const l = lines.find((x) => x.decisionId === c.decisionId)!;
+    return { ...c, text: `${l.label}: ${edits[c.decisionId].trim()}`, done: checks[c.decisionId] ?? true };
+  });
   const md = briefMarkdown(result, finalLines, checklistOut);
   const copy = async (label: string, value: string) => {
     if (await copyText(value)) toast.success(`${label} copied`); else toast.error('Copy failed. Select the text and copy it manually.');
@@ -276,6 +278,14 @@ export default function App() {
                 </div>
               )}
 
+              {draftOffer && (
+                <div role="status" className="flex items-center gap-2 flex-wrap rounded-lg border border-line bg-surface px-3 py-2 text-[13px]">
+                  <span className="text-ink-2">A draft of your last request is saved on this device.</span>
+                  <Button size="sm" variant="primary" onClick={() => { newRequest(); setText(draftOffer); setDraftOffer(null); }}>Restore it</Button>
+                  <Button size="sm" variant="ghost" onClick={() => { try { localStorage.removeItem('briefready.draft'); } catch { /* ignore */ } setDraftOffer(null); }}>Discard</Button>
+                </div>
+              )}
+
               {banner && (
                 <div role="status" className={cn('flex items-center gap-2 rounded-lg border px-3 py-2 text-[13px]',
                   banner.kind === 'model' ? 'bg-green-bg border-green-line text-green'
@@ -327,7 +337,7 @@ export default function App() {
                         </Button>
                         <span className="hidden sm:flex items-center gap-0.5"><Kbd>⌘</Kbd><Kbd>↵</Kbd></span>
                         {analysedText && <Button variant="ghost" onClick={() => { setText(analysedText); setEditing(false); }}>Cancel</Button>}
-                        {text && <Button variant="ghost" icon={<Trash2 size={13} />} onClick={() => setText('')}>Clear</Button>}
+                        {text && <Button variant="ghost" icon={<Trash2 size={13} />} onClick={newRequest}>Clear</Button>}
                         <div className="ml-auto flex flex-wrap gap-1.5">
                           {SAMPLES.slice(0, 3).map((x) => <button key={x.id} onClick={() => loadSample(x.id)} className="h-6 px-2 rounded-full border border-line bg-surface text-[12px] text-ink-2 hover:bg-surface-2">{x.name}</button>)}
                         </div>
@@ -460,7 +470,7 @@ export default function App() {
                             onEdit={(id, v) => setEdits((e) => { const n = { ...e }; if (v === null) delete n[id]; else n[id] = v; return n; })}
                             onTrace={onTraceLine} />
                           <div className="border-t border-line bg-surface px-4 h-9 flex items-center text-[12px] font-medium uppercase tracking-[0.04em] text-ink-3">Deliverables checklist</div>
-                          <Checklist items={checklist} checks={checks} onToggle={(id, v) => setChecks((c) => ({ ...c, [id]: v }))} />
+                          <Checklist items={checklistOut} checks={checks} onToggle={(id, v) => setChecks((c) => ({ ...c, [id]: v }))} />
                         </Card>
                       </section>
 
