@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { analyze } from '../src/core/verify';
-import { buildQuestions } from '../src/core/compose';
+import { buildBrief, buildQuestions } from '../src/core/compose';
 import { parseDate } from '../src/core/values';
 import { item, proposal } from './helpers';
 
@@ -134,5 +134,19 @@ describe('question wording fits what the client already said', () => {
   it('a website keeps the website wording', () => {
     const qs = ask('website', 'We need a site.', [item('i1', 'deliverable', 'confirmed', 'deliverable', ['We need a site'])]);
     expect(qs.find((x) => x.decisionId === 'content_text')!.text).toMatch(/each page/);
+  });
+});
+
+describe('a decision with a settled and an unsettled point shows both', () => {
+  it('"Android first" is Confirmed and "iPhone later probably" is shown next to it as not settled', () => {
+    const text = 'We run a yoga studio and need an app for bookings. Android first, iPhone later probably. Budget ₹60,000.';
+    const r = analyze(text, proposal('app', [
+      item('i1', 'scope', 'confirmed', 'platforms', ['Android first']),
+      item('i2', 'scope', 'unclear', 'platforms', ['iPhone later probably']),
+    ]));
+    const line = buildBrief(r).find((l) => l.decisionId === 'platforms')!;
+    expect(line.status).toBe('confirmed');
+    expect(line.text).toBe('Android first');
+    expect(line.note).toMatch(/not settled.*iPhone later probably/);
   });
 });

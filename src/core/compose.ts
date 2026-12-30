@@ -38,9 +38,13 @@ export function buildBrief(r: AnalysisResult): BriefLine[] {
       const exc = confirmed.filter((p) => p.polarity === 'excluded');
       const base = req.length === 1 && req[0].value?.raw && req[0].value.type !== 'none' ? req[0].value.raw : req.map((p) => p.quote).join('; ');
       const text = !req.length ? 'Not needed' : exc.length ? `${base}. Not needed: ${exc.map((p) => q(shorten(p.quote, 60))).join('; ')}` : base;
+      // other things the client said about the same decision that are not settled ("iPhone later probably")
+      const loose = r.points.filter((p) => p.decisionId === d.id && p.status !== 'confirmed' && !confirmed.some((c) => c.quote === p.quote));
       lines.push({
         decisionId: d.id, label: def.title, status: 'confirmed', text,
-        quote: confirmed.map((p) => p.quote).join('; '), note: null, pointIds: confirmed.map((p) => p.id), provenance: 'source-linked',
+        quote: confirmed.map((p) => p.quote).join('; '),
+        note: loose.length ? `also mentioned, not settled: ${loose.map((p) => q(shorten(p.quote, 60))).join('; ')}` : null,
+        pointIds: confirmed.map((p) => p.id), provenance: 'source-linked',
       });
     } else if (d.status === 'unclear') {
       const quote = pts.length ? pts.map((p) => p.quote).join('; ') : cueQuote(r, d);
@@ -155,7 +159,7 @@ export function briefMarkdown(r: AnalysisResult, lines: BriefLine[], checklist: 
     '# Project brief (draft)',
     '_Built only from what the client wrote. Anything not stated says “To be confirmed”._',
     '', `**Project type:** ${type}`, '', '## Confirmed (stated in the request)',
-    ...(conf.length ? conf.map((l) => `- **${l.label}:** ${l.text}${l.quote && l.quote !== l.text ? ` — ${q(shorten(l.quote))}` : ''}`) : ['- Nothing confirmed yet']),
+    ...(conf.length ? conf.map((l) => `- **${l.label}:** ${l.text}${l.quote && l.quote !== l.text ? ` — ${q(shorten(l.quote))}` : ''}${l.note ? ` (${l.note})` : ''}`) : ['- Nothing confirmed yet']),
     ...(others.length ? ['', '## Other stated points', ...others.map((p) => `- ${q(shorten(p.quote))}`)] : []),
     '', '## To be confirmed with the client',
     ...(open.length ? open.map((l) => `- **${l.label}:** ${TBC}${l.status === 'unclear' && l.quote ? ` — unclear: ${q(shorten(l.quote))}` : ''}`) : ['- Nothing open']),
