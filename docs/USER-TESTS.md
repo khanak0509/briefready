@@ -1,7 +1,7 @@
 # User tests
 
 Two people outside the team (a freelancer and a student) try BriefReady on the live link with **no help from us**.
-Results are written here, including what went wrong. Status: **tester 1 done (30 Dec 2026), tester 2 pending.**
+Results are written here, including what went wrong. Status: **both testers done on 30 Dec 2026 (a BTech student and a freelance designer); a third test is welcome.**
 
 ## Script (10 minutes each)
 1. Open https://briefready-gilt-nine.vercel.app on your own phone or laptop. Say aloud what you think the page is for. (Do not help.)
