@@ -228,6 +228,18 @@ describe('team credit', () => {
     expect(screen.queryByRole('dialog', { name: /team kuchnhipta/i })).toBeNull();
     vi.useRealTimers();
   });
+  it('the 10 s timer is not restarted when the page re-renders meanwhile', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: vi.fn(), removeItem: vi.fn(), clear: vi.fn() });
+    render(<App />);
+    await act(async () => { await vi.advanceTimersByTimeAsync(1300); });
+    expect(screen.getByRole('dialog', { name: /team kuchnhipta/i })).toBeTruthy();
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    fireEvent.click(screen.getByRole('button', { name: /^dismiss$/i })); // any state change re-renders App
+    await act(async () => { await vi.advanceTimersByTimeAsync(5500); });
+    expect(screen.queryByRole('dialog', { name: /team kuchnhipta/i })).toBeNull();
+    vi.useRealTimers();
+  });
   it('Escape closes an open drawer first and leaves the corner card alone', async () => {
     vi.useFakeTimers();
     vi.stubGlobal('localStorage', { getItem: () => null, setItem: vi.fn(), removeItem: vi.fn(), clear: vi.fn() });

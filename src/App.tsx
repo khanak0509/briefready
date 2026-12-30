@@ -234,6 +234,9 @@ export default function App() {
 
   // Cached samples carry a stored proposal, so loading one never calls the model. It also resets everything the
   // visitor added (edits, checks, picked), see the map at the top.
+  // Stable identity on purpose: Team.tsx restarts its 10 s auto-close timer whenever onClose changes, and an inline arrow
+  // would be new on every render of App.
+  const closeTeam = useCallback(() => setTeam(null), []);
   const loadSample = (id: string) => {
     const s = SAMPLES.find((x) => x.id === id)!;
     abortRef.current?.abort(); // cancel an in-flight model call
@@ -627,7 +630,7 @@ export default function App() {
       )}
       <Toaster position="bottom-right" toastOptions={{ className: '!rounded-xl !border-line !shadow-[var(--shadow-pop)] !text-[13.5px]' }} />
 
-      {team && <TeamDialog modal={team === 'modal'} onClose={() => setTeam(null)} />}
+      {team && <TeamDialog modal={team === 'modal'} onClose={closeTeam} />}
 
       <Drawer open={proofOpen} onClose={() => setProofOpen(false)} label="How was this checked?" width={600}>
         <div className="px-5 pt-5 pb-3"><h2 className="text-[17px] font-semibold tracking-[-0.01em]">How was this checked?</h2>
