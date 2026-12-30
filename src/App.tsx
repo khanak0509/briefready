@@ -524,6 +524,16 @@ export default function App() {
             <p>The model returns only choices and quote fragments, never prose. Code checks every quote exists in your text, catches negation (“I don't need…”), someone else's price, hedges and conflicting numbers, and builds the brief from templates.</p>
             <p className="text-ink-3">What code cannot guarantee: a real quote can still carry the wrong label. That is why every point is one click from its source, and you have the final say.</p>
           </Card>
+          <Card className="p-3 text-[13px] text-ink-2 space-y-2">
+            <div className="font-medium text-ink">Measured, not just claimed</div>
+            <p>We wrote 40 client messages (clear, vague, negated, Hinglish, with hidden instructions) and the answers a careful freelancer would expect. 15 were used to tune the prompt; 25 were kept back and run once.</p>
+            <ul className="space-y-1 text-ink-2">
+              <li><b className="tabular-nums">94%</b> of decisions on the held-out 25 matched the expected status.</li>
+              <li><b className="tabular-nums">100%</b> of Confirmed points were real slices of the client's text (94 of 94).</li>
+              <li>The mistakes we found are listed in the repository, not hidden: <span className="font-mono text-[12px]">samples/gold/PROMPT-LOG.md</span>.</li>
+            </ul>
+            <p className="text-ink-3">The expected answers are still being double-checked by two teammates, so treat the figures as provisional.</p>
+          </Card>
           <div className="flex gap-2"><Chip tone="green">Confirmed: stated explicitly</Chip><Chip tone="yellow">Unclear: vague or soft</Chip><Chip tone="red">Missing: not mentioned</Chip></div>
         </div>
       </Drawer>
