@@ -1,7 +1,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { maskNoise } from '../src/core/rules';
-import { contains, loadGold, proposalsPath, validateGold, type ProposalFile } from '../scripts/eval';
+import { analyze } from '../src/core/verify';
+import { contains, judge, loadGold, metrics, proposalsPath, traceable, validateGold, type GoldRequest, type ProposalFile } from '../scripts/eval';
+import { item, proposal } from './helpers';
 
 const DEV = 'samples/gold/dev.json';
 const HELD = 'samples/gold/heldout.json';
@@ -62,5 +64,55 @@ describe('gold files follow the format', () => {
     expect(contains('a 5-page website', '5 page')).toBe(true);
     expect(contains('need an app', 'app')).toBe(true);
     expect(contains('need an application', 'app')).toBe(false);
+  });
+});
+
+describe('eval scoring', () => {
+  const req: GoldRequest = {
+    id: 't1', category: 'clear', projectType: 'website',
+    text: 'Need a 5-page website for my cafe. Budget ₹20,000. I don\'t need online payments. My old developer charged ₹50,000.',
+    expected: [
+      { decisionId: 'deliverable', status: 'confirmed', polarity: 'required', quoteIncludes: 'website' },
+      { decisionId: 'page_count', status: 'confirmed', polarity: 'required', quoteIncludes: '5-page' },
+      { decisionId: 'budget', status: 'confirmed', polarity: 'required', quoteIncludes: '₹20,000' },
+      { decisionId: 'online_payments', status: 'confirmed', polarity: 'excluded', quoteIncludes: 'online payments' },
+      { decisionId: 'deadline', status: 'missing' },
+    ],
+  };
+
+  it('a correct proposal scores 100% and every confirmed point traces back to the text', () => {
+    const r = analyze(req.text, proposal('website', [
+      item('i1', 'deliverable', 'confirmed', 'deliverable', ['Need a 5-page website for my cafe']),
+      item('i2', 'scope', 'confirmed', 'page_count', ['5-page website'], { value: ['number', '5-page'] }),
+      item('i3', 'budget', 'confirmed', 'budget', ['Budget ₹20,000'], { value: ['money', '₹20,000'] }),
+      item('i4', 'feature', 'confirmed', 'online_payments', ["I don't need online payments"], { polarity: 'excluded' }),
+    ]));
+    const m = metrics(judge(req, r));
+    expect(m.statusAccuracy).toBe(1);
+    expect(m.confirmedPrecision).toBe(1);
+    expect(m.confirmedRecall).toBe(1);
+    expect(m.missingRecall).toBe(1);
+    expect(m.unsupportedAssertions).toBe(0);
+    const t = traceable(req.text, r);
+    expect(t.traceable).toBe(t.confirmedPoints);
+    expect(t.confirmedPoints).toBeGreaterThanOrEqual(4);
+  });
+
+  it('past price is dropped, a missed negation is corrected, and an unsupported Confirmed is counted', () => {
+    const r = analyze(req.text, proposal('website', [
+      item('i1', 'deliverable', 'confirmed', 'deliverable', ['Need a 5-page website for my cafe']),
+      item('i2', 'budget', 'confirmed', 'budget', ['My old developer charged ₹50,000'], { value: ['money', '₹50,000'] }),
+      item('i3', 'feature', 'confirmed', 'online_payments', ['online payments']), // required: the verifier corrects this to excluded
+    ]));
+    const js = judge(req, r);
+    expect(r.proof.find((p) => p.itemId === 'i2')!.outcome).toBe('dropped');
+    expect(js.find((j) => j.decisionId === 'budget')!.predicted).not.toBe('confirmed');
+    expect(js.find((j) => j.decisionId === 'online_payments')!.polarityOk).toBe(true);
+
+    // force a Confirmed with no support in the text, to check the scorer counts it
+    const fake = { ...r, decisions: r.decisions.map((d) => d.id === 'deadline' ? { ...d, status: 'confirmed' as const } : d) };
+    const m = metrics(judge(req, fake));
+    expect(m.unsupportedAssertions).toBe(1); // deadline "confirmed" while the gold file says nothing supports it
+    expect(m.missingRecall).toBe(0);
   });
 });
