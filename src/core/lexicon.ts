@@ -90,6 +90,8 @@ export const HEDGE_RE = new RegExp(
     'not sure', 'don\'?t think', 'i think', 'i guess', 'maybe', 'perhaps', 'probably', 'might', 'shayad',
     'pata (?:nahi|nhi|nahin)', 'ho sake toh?', 'dekhte hain', 'sochenge', 'don\'?t know', 'not (?:really|fully|100%) sure', 'if possible', 'if it\'?s possible', 'if feasible', 'agar possible', 'not certain',
     'unsure', 'i doubt', 'not decided', 'yet to decide', 'tbd',
+    // "the logo is basically done" is not "the logo is done" (found while recording the "make it pop" sample)
+    '(?:basically|almost|nearly|more or less|pretty much) (?:done|ready|finished|complete|final|sorted)', 'kind of', 'sort of',
     '(?:socha|decide|fix|final|tay|dekha)(?: kiya)? (?:nahi|nhi|nahin)(?: hai)?',
   ].map((s) => `\\b${s}\\b`).join('|') + `|(?<![\\p{L}\\p{M}])शायद(?![\\p{L}\\p{M}])|${HI_NOT_DECIDED}`, 'iu');
 

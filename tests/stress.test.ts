@@ -334,3 +334,16 @@ describe('the same words listed twice are one card', () => {
     expect(r.decisions.find((d) => d.id === 'budget')!.status).toBe('confirmed');
   });
 });
+
+describe('"basically done" is not "done"', () => {
+  it('a logo that is "basically done" is not Confirmed as supplied', () => {
+    const text = 'We are launching a juice bar next month. Need a website. Logo is basically done (it is a lemon). No stock photos please.';
+    const r = analyze(text, proposal('website', [item('i1', 'responsibility', 'confirmed', 'media_assets', ['Logo is basically done'])]));
+    expect(status(r, 'media_assets').status).toBe('unclear');
+  });
+  it('"the logo is done" still is', () => {
+    const text = 'We are launching a juice bar next month. Need a website. The logo is done and ready to send. No stock photos please.';
+    const r = analyze(text, proposal('website', [item('i1', 'responsibility', 'confirmed', 'media_assets', ['The logo is done and ready to send'])]));
+    expect(status(r, 'media_assets').status).toBe('confirmed');
+  });
+});
