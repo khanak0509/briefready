@@ -95,6 +95,8 @@ export function analyze(original: string, proposal: Proposal | null, opts: Analy
  * The outcome and reason recorded here are what the Proof drawer shows. Pinned in tests/bakery.test.ts (the flagship
  * case: a corrected, a dropped and a rejected item), tests/edge.test.ts and tests/stress.test.ts.
  */
+const EVENT_RE = /\b(?:khul(?:e|ega|egi|ne|ti|ta)?|open(?:s|ed|ing)?|inaugurat\w*|launch(?:es|ed|ing)?|shuru|start(?:s|ed|ing)?|wedding|shaadi|party|event|function|festival)\b/iu;
+const DEADLINE_MARK_RE = /\b(?:by|before|till|until|tak|pehle|deadline|due|ready|deliver\w*|chahiye|chahie|needed?|latest|complete[d]?|finish\w*|submit\w*|send)\b/iu;
 function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof normalize>, segs: Range[]):
   { point?: Point; entry: ProofEntry } {
   const base = {
@@ -120,7 +122,7 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
 
   const ctx = analyzeContext(source, segs, ranges);
   const decisionId = base.decisionId;
-  const value = item.value && item.value.raw ? item.value : null;
+  let value = item.value && item.value.raw ? item.value : null;
   const hasNumeric = !!value && ['money', 'date', 'number', 'duration'].includes(value.type);
 
   // A price or date that belongs to the past or to someone else is not a current requirement: "my last developer
@@ -148,6 +150,12 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
   // not in the words.
   if (ctx.negated && !ctx.limit) {
     if (ctx.hedged) { status = 'unclear'; reasons.push('the client seems unsure whether this is needed'); }
+    // A stated amount, date or number is never turned into "not needed": "budget 10k nahi 12k hai" / "my budget is not 10k,
+    // it is 12k" contrasts two values, and calling that an exclusion would show a quote-verified "Not needed" next to a
+    // real budget (Pankaj's break-it test). Which value is meant is a question for the client; resolving it is Round 3 C.
+    else if (polarity === 'required' && hasNumeric) {
+      status = 'unclear'; reasons.push('the client contrasts two values (“not 10k, 12k”): ask which one is meant');
+    }
     else if (polarity === 'required') {
       polarity = 'excluded'; outcome = 'corrected';
       outcomeReason = 'the quote is negated, so this is recorded as “not needed”';
@@ -192,10 +200,21 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
   let canon: string | null = null;
   if (value) {
     const foldedQuote = ` ${fold(source.slice(ranges[0].start, ranges[ranges.length - 1].end))} `;
-    if (!foldedQuote.includes(` ${fold(value.raw!)} `) && !ranges.some((r) => fold(source.slice(r.start, r.end)).includes(fold(value.raw!)))) {
+    const given = fold(value.raw!); // what the model wrote, before a range may replace it below
+    if (!foldedQuote.includes(` ${given} `) && !ranges.some((r) => fold(source.slice(r.start, r.end)).includes(given))) {
       status = 'unclear'; reasons.push('the stated value is not inside the quote');
     } else {
       canon = canonical(value.type, value.raw);
+      // The model sometimes reports only one end of "budget 15k se 20k ke beech" as the value. When the whole quote reads
+      // as a range and the model's number is one end of it, the range is the value (Pankaj's break-it test).
+      if (value.type === 'money') {
+        const whole = parseMoney(source.slice(ranges[0].start, ranges[ranges.length - 1].end));
+        const one = parseMoney(value.raw!);
+        if (whole?.hi && one && !one.hi && (one.amount === whole.amount || one.amount === whole.hi)) {
+          const shown = `${whole.amount.toLocaleString('en-IN')}–${whole.hi.toLocaleString('en-IN')}`;
+          value = { ...value, raw: shown }; canon = canonical('money', shown);
+        }
+      }
       const bad =
         (value.type === 'money' && !parseMoney(value.raw!)) ||
         (value.type === 'number' && parseNumber(value.raw!) === null) ||
@@ -212,6 +231,15 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
     }
   }
 
+  // "5 feb ko dukaan khul rahi hai" is the day a shop opens. It may well be when the logo is due, but the client did not
+  // say so: Unclear, and ask. Words like "by", "before", "tak", "chahiye" or "deadline" in the same clause make it a deadline.
+  if (decisionId === 'deadline' && value?.type === 'date' && status === 'confirmed') {
+    const c = clauseAt(segs, ranges[0].start);
+    const clause = source.slice(Math.min(c.start, ranges[0].start), Math.max(c.end, ranges[ranges.length - 1].end));
+    if (EVENT_RE.test(clause) && !DEADLINE_MARK_RE.test(clause)) {
+      status = 'unclear'; reasons.push('this is the date something happens (an opening, a launch, an event), not necessarily the date the work is due: ask');
+    }
+  }
   // The model said Unclear and no check above said why. Name what is missing, in terms of what the decision needs.
   if (item.label === 'unclear' && !reasons.length) {
     const need = decisionById(decisionId)?.requires;
@@ -258,8 +286,11 @@ function markConflicts(points: Point[]) {
   for (const group of by.values()) {
     const distinct = new Set(group.map((p) => p.value!.canonical));
     if (distinct.size > 1) {
+      // two values read from the SAME words ("15k se 20k ke beech" split into 15k and 20k) are one statement, not a conflict
+      const rivals = (p: Point) => group.filter((q) => q !== p && q.value!.canonical !== p.value!.canonical && !q.ranges.some((a) => p.ranges.some((b) => overlaps(a, b))));
       for (const p of group) {
-        const other = group.find((q) => q !== p && q.value!.canonical !== p.value!.canonical)!;
+        const other = rivals(p)[0];
+        if (!other) continue;
         p.status = 'unclear';
         p.reasons.push(`conflicts with another statement: “${other.quote}”`);
       }
