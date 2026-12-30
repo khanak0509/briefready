@@ -90,3 +90,18 @@ Not an outside user, but the same method: 14 messages against the live endpoint,
 | "budget 15k se 20k ke beech" / "between 15k and 20k" kept as only 15k, or marked as conflicting with itself | **real** | when the whole quote reads as a range and the model's number is one end of it, the range is the value; two values read from the same words are no longer a conflict |
 | "Login ki zaroorat nahi hai" (login is not needed) went to Unclear instead of Not needed | **real** (a side effect of our own "nahi hai" fix) | "zaroorat nahi hai" and "need nahi hai" are refusals; plain "nahi hai" still means "there isn't any" |
 | "5 feb ko dukaan khul rahi hai" (the shop opens on 5 Feb) was Confirmed as the logo's deadline | judgement call, **fixed the safe way** | a date on which something happens (opening, launch, event) with no "by / before / tak / chahiye / deadline" in the same clause is Unclear and asked about |
+
+## Automated UX review (an AI agent driving a real browser, 30 Dec 2026)
+Not a human tester, and **not part of the count of 23**. We asked an AI agent to use the live site like a first-time judge on
+desktop and phone (about 8 analyses, keyboard-only, offline, 6,000+ characters) and report what it saw. What was real and what we did:
+
+| finding | what we did |
+|---|---|
+| "Budget between 50k and 70k" shown as 50k when the model typed the amount as a number; a ceiling ("1.5 lakh tak hai") shown as an exact amount | a budget is always money; the whole range is shown; ceilings read "up to" and floors "at least" |
+| One sentence listed twice (as an other stated point and as an Unclear cue), and the review count disagreed with the sidebar | the cue scan skips sentences already shown; group counts now match the sidebar |
+| "People should be able to book classes online" filed under online payments | that decision needs the quote to mention paying or ordering |
+| Keyboard: Tab went on into the page behind a drawer, focus was lost on close, no skip link | drawers are real modals (focus in, trapped, returned), and there is a skip link |
+| Phone: Analyse scrolled 1,300 px past the verdict; the team card covered a third of the first screen | it now lands on the verdict card; the team card is a slim strip on phones |
+| Layout shift 0.28 on load (font swap) and a blank first 0.4 s | a size-matched fallback font (now 0) and a small placeholder |
+| Jargon ("found by cue scan", "Word list"), "1 points", avatar initials like "H(", "Click" on touch, ⌘ shown on Windows, no favicon.ico, "I have a logo and colours" offered as an answer to "share examples of the look" | all reworded or fixed |
+| Rules-only mode (no model) files some things under the wrong heading; the 9th sample card sits alone in its grid row; tab-bar has no active state | **not changed** (rules-only is limited by design and says so; cosmetic) |
