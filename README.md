@@ -180,9 +180,9 @@ Who did what, commit by commit: [`CONTRIBUTIONS.md`](CONTRIBUTIONS.md).
 
 ## Disclosure (hackathon rules 6 and 7)
 
-- **AI assistance:** we built this with an AI coding assistant (**Claude Code**) under the team's direction and review, and used AI for the Round 1 plan and the first draft of the expected-answer labels. We say so plainly, here and in the PDF.
+- **AI assistance:** we built this with an AI coding assistant (**Claude Code**) under the team's direction and review, and used AI for the Round 1 plan and the first draft of the expected-answer labels. We also used **Google Gemini** for background research while planning. We say so plainly, here and in the PDF.
 - **Libraries:** React, Vite, TypeScript, Tailwind CSS, zod, cmdk, sonner, lucide-react, clsx, tailwind-merge, Inter (font), Vitest, Testing Library, jsdom, tsx, oxlint. The live-site check scripts in `scripts/qa/` also use puppeteer-core and axe-core, installed on demand.
 - **Services:** OpenAI API (inference) and Vercel (hosting). The code can use a second OpenAI-compatible provider as a fallback; it is not enabled in the deployed app.
-- **Templates:** the Vite `react-ts` starter. The layout follows a UI kit the team leader prepared earlier for a different project (design tokens only, no code reused).
+- **Templates:** the Vite `react-ts` starter.
 - **Samples:** six are hand-written, three (Hindi, hidden instruction, “make it pop”) are saved replies from the real model. All are labelled “cached sample” in the UI.
 - All development happened inside the official Round 2 build window; the commit history shows it.
