@@ -10,7 +10,7 @@
 > else honestly says **“To be confirmed”**, plus the questions you should have asked.
 
 ![BriefReady analysing a client message, start to finish (real model, real time)](docs/demo.gif)
-<sub>A real run on the live site, not a mock-up. [MP4 version](docs/demo.mp4).</sub>
+<sub>A real run on the live site, not a mock-up. [Full-resolution MP4](docs/demo.mp4) (sharper, 3 MB).</sub>
 
 Built for the **CodeOfDuty Hackathon** (WeCodeCoders), problem statement *BriefReady*, by team **kuchnhipta** from IIT Jodhpur:
 Khanak Khandelwal (leader), Pankaj Parmar and Nayan Patidar.
