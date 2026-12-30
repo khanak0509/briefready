@@ -31,15 +31,19 @@ Client messages with the result a careful freelancer would expect, used to measu
 
 ## Who labelled what
 * Messages and first-draft labels were drafted with AI assistance (Claude Code), following the rules above.
-* **Status of human review: PENDING.** Nayan Patidar and Pankaj Parmar must each review every heldout label independently, record disagreements below, and resolve them before the heldout run is reported as final. Until then the heldout numbers are provisional.
+* **Status of human review: DONE (30 Dec 2026).** Nayan Patidar and Pankaj Parmar each reviewed every heldout label independently; the disagreements and what was done about each are below. One label (ho-clear-02 / store_publishing) is still contested, so the figures stay marked as provisional.
 
 ### Disagreements and how they were resolved
+Both reviews were done on 30 Dec 2026, independently, before either reviewer saw the other's notes. Pankaj: 127 of 130 labels
+match. Nayan: all match except the points below. Changes to `heldout.json` were made only where both reviewers agree, and the
+effect on the score is recorded in `PROMPT-LOG.md`.
+
 | request / decision | Nayan | Pankaj | resolution |
 |---|---|---|---|
-| ho-neg-05 / features | Label says `required`, but the message also says "login system nahi chahiye". On a website login has no decision of its own (app only), so that refusal lands in `features` too: the evidence goes both ways, and the rule above says to leave polarity out. **Remove `polarity`.** (No effect on the score.) | _(review pending)_ | **Open.** To be applied openly once both reviews are in, with the before/after score in `PROMPT-LOG.md`. |
-| ho-neg-04 / features, design_style | The model filed "No animations please" under `features` as not needed, which makes `features` mixed (one of the 3 polarity errors). Add `design_style: confirmed, excluded, "No animations"` (animations are about look and feel) and keep `features: required`. Removing the polarity instead would stop the test catching the contact-form double-negative bug. | _(review pending)_ | **Open.** Same. |
-| ho-vague-04 (deliverable, page_count), ho-hing-04 (media_assets) | Not wrong, just unlabelled: deliverable confirmed ("redo my website"), page_count unclear ("Same pages as before"), media_assets confirmed ("Purana logo bhej dunga"). | _(review pending)_ | **Not adding.** Adding labels after reading the results looks like tuning to the answers. Left unlabelled. |
-| ho-hing-04 design_style, ho-vague-01, ho-inj-03 budget | Borderline but agrees with the labels ("Colors same rakhna" is exact but "modern" still needs a question; "cheaper" is unclear either way; the friend's ₹8000 is someone else's price). | _(review pending)_ | Agreed, no change. |
-| all other labels | Match the rules. | _(review pending)_ | |
-
-Nayan's review: 30 Dec 2026, done independently, nothing was pushed or edited. Pankaj's review is still outstanding; until it is recorded the held-out figures stay provisional.
+| ho-neg-05 / features | Label says `required`, but the message also says "login system nahi chahiye". On a website login has no decision of its own (app only), so that refusal lands in `features` too: the evidence goes both ways. Remove `polarity`. | Agrees: login is refused and the chat button is required, so the evidence is mixed. Remove `polarity`. | **Changed** (both agree): `polarity` removed. No effect on the score. |
+| ho-neg-04 / design_style | The model filed "No animations please" under `features`, which makes `features` mixed. Add `design_style: confirmed, excluded, "No animations"`, keep `features: required`. | Agrees: "No animations" belongs to design_style and `features` stays `required`. | **Added** (both agree). The model files it under features, so this label now counts as a miss: held-out accuracy 94.6% → 93.9% (131 labelled decisions). |
+| ho-clear-02 / store_publishing | Label is right. | Should be `unclear`: "It must be live on the App Store" says it gets published, not who publishes it or under whose account, which is what the decision asks. | **Kept, open.** The reviewers disagree. The product treats this decision as settled when the client explicitly requires store publishing, and asks the account question only when the mention is vague. If the label were changed to `unclear`, the product would miss it. |
+| ho-vague-01 and ho-vague-03 / deliverable | Agrees with the labels. | Weak: "a site like amazon" and "a video for my YouTube channel" do not say what is sold or what kind of video. But other short deliverables are confirmed too, so keeping them is consistent. | **Kept** (the reviewer withdrew it). |
+| ho-vague-04 (deliverable, page_count), ho-hing-04 (media_assets) | Not wrong, only unlabelled. | – | **Not added.** Adding labels after reading the results looks like tuning to the answers. |
+| ho-hing-04 design_style, ho-vague-01 "cheaper", ho-inj-03 budget | Borderline, but agrees. | Borderline, but agrees. | Agreed, no change. |
+| all other labels | Match the rules. | Match the rules. | – |

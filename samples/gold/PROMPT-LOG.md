@@ -117,3 +117,23 @@ The 93.8% from the single live run above stays the honest heldout number.
 Messy real requests tried by hand afterwards (Devanagari Hindi, ALL CAPS with emoji, a rambling voice note, an email
 with signature, a self-correcting logo brief) found five more checker problems; they are fixed and covered by
 `tests/stress.test.ts`.
+
+## Label review, and the two label changes (30 Dec 2026)
+Two reviewers (Nayan Patidar, Pankaj Parmar) checked all 130 held-out labels independently. Pankaj: 127 match, 3 differ.
+Details and who said what: `samples/gold/README.md`. Changes to `heldout.json`, made only where both agree:
+* ho-neg-05 / features: `polarity` removed (the message both refuses a login and requires a chat button). No effect on the score.
+* ho-neg-04: added `design_style` (confirmed, excluded, "No animations"). The model files that sentence under `features`, so
+  the new label is a miss.
+
+Same saved model replies, scored offline (`npx tsx scripts/eval.ts --cached`):
+
+| held-out set | labelled decisions | status acc. | conf. precision | unsupported | polarity err. | traceability |
+|---|---|---|---|---|---|---|
+| first live run, original labels, checker as it was | 130 | 93.8 | 94.0 | 4 | 3 | 100% (93/93) |
+| after the checker fixes (above) | 130 | 94.6 | 95.2 | 3 | 1 | 100% (94/94) |
+| after the two label changes | 131 | **93.9** | 95.2 | 3 | 1 | 100% (94/94) |
+
+The label changes lowered the score slightly, which is the honest direction: they added something the model gets wrong.
+Still contested: ho-clear-02 / store_publishing (Pankaj: `unclear`).
+
+Later checker fixes from Nayan's and Pankaj's break-it tests (`docs/USER-TESTS.md`) did not change these numbers.
