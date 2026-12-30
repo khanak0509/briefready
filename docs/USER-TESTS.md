@@ -32,5 +32,25 @@ Would use it: yes, if the bugs were fixed. Liked: the client's words next to eac
 | Step names in our instructions did not match the page ("Copy for WhatsApp" only appears after a result) | our script, not the product | script wording to be corrected |
 | Wanted "What is being built" and "What it must do" merged | not changed | they are different decisions; with the hedge bug fixed the first one is now Confirmed so it is no longer asked |
 
-## Tester 2: freelance designer
-_(pending, expected 31 Dec)_
+## Tester 2: freelance designer (30 Dec 2026, outside the team)
+Test message (made up, messy Hinglish): a new cloud kitchen, "Tadka Box", wants a logo, 2-3 Instagram reels and maybe a print menu card; budget "15-20k"; deadline "next month ki 10 tarikh"; the cousin wants a minimal logo and mummy wants a chef mascot; "photos humare paas nahi hai abhi".
+
+In their words: "It turns a messy client message into a checked list of what's agreed and what's still open." They liked the underlined proof and the confirmed / unclear / missing split.
+Would use it: "mostly no, not yet". A wrong answer marked "quote verified" is worse than no tool, and the questions read like a website template. They would use it for first replies to clients if design and video jobs worked and disagreements were flagged.
+Time: about 17 s on their connection; the banner said the model took 4.1 s.
+
+| what they found | real? | what we did |
+|---|---|---|
+| **"photos humare paas nahi hai abhi" ("we don't have photos yet") was Confirmed as "Not needed"**, ticked, with a "quote verified" badge | **real, the worst bug** | Hinglish "nahi hai" means "isn't there", not "don't want"; refusals are "nahi chahiye / nahi lena / mat". The point now stays needed and goes to Unclear ("the client says they do not have this yet, so who provides it is still open"), and the question offers: send them / stock images / arrange a photoshoot. Same for English "we don't have photos yet" |
+| "budget zyada nahi hai, 15-20k total chalega" flagged vague on "zyada" with a nonsense explanation, and the range ignored; on our reproduction it was even turned into "NOT budget" | **real** | same "nahi hai" fix; "zyada nahi" is no longer a vague word; a quality word never makes a stated amount or date vague. The budget now reads 15-20k |
+| Page opened with an old yoga draft restored and no "Paste your own request" button | **real** | a saved draft is now only offered ("Restore it" / "Discard"), the first screen is the same for everyone |
+| After Clear the old bakery review and "restored" banner stayed | **real** | Clear now starts over completely |
+| "Filled in by you: 1" and "some lines edited" appeared without any edit (old edits carried over to the new request) | **real** | edits are no longer saved between sessions and are cleared when a different request is analysed |
+| Typed "2 rounds per item" into Rounds of changes; the Deliverables checklist still said "To be confirmed", unticked | **real** | the checklist shows what you filled in and ticks it |
+| Website questions on a logo and video job ("what must it be able to do? (contact form, online ordering, login)", "text for each page"); "I have a logo and colours" offered to someone asking for a logo | **real** | design, video and writing jobs now have their own wording and answers |
+| The menu card appeared as "also mentioned, not settled" but no question asked about it | **real** | anything mentioned beside a settled decision now becomes a question ("You also mentioned ... Is that part of this job?") |
+| 17 s wait versus a banner saying 4.1 s | **real** | the function ran in the US; it now runs in Mumbai (a fresh request takes 5-6 s in total on our connection), and the banner shows model time and total time |
+| The cousin-versus-mummy disagreement ("minimal" vs "chef mascot") was not flagged | real limit | **not fixed in Round 2 on purpose**: telling who wants what and flagging a disagreement is Round 3 improvement C (speaker attribution and contradictions). This real case is now one of our C test cases |
+| Questions quote the client's Hinglish inside an English message | design choice | we quote the client's words on purpose, so every question can be traced to the text; we do not let the model paraphrase |
+| Missing questions they would add (what the budget covers, who shoots the footage, advance/payment split) | partly | the budget question now asks what it covers; the rest is for the freelancer to add |
+| Sample chips moved under the cursor after Clear; highlight clicks scroll the page | minor | scrolling reduced earlier; chip position left as is |
