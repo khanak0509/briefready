@@ -1,3 +1,9 @@
+// The checker: "the model proposes, code decides". analyze() takes the request and the model's Proposal (or null) and
+// returns every point with its quote, a Proof entry per proposed item, and a status for each checklist decision.
+// Nothing here writes text the user reads. It can only demote or correct what the model said; it never promotes
+// an item to Confirmed, and it never accepts a quote that is not in the request.
+// Called by the UI (src/App.tsx), scripts/eval.ts and scripts/probe.ts; the same code runs in the browser and in tests.
+// Word lists: lexicon.ts. Clause reach: context.ts. Quote search: match.ts. Values: values.ts. Questions: compose.ts.
 import { decisionById, decisionsFor } from './checklist';
 import { clauseAt, segments } from './clauses';
 import { analyzeContext } from './context';
@@ -9,11 +15,21 @@ import type {
   AnalysisResult, DecisionResult, Kind, Point, ProofEntry, Proposal, ProjectType, Range, RawItem,
 } from './types';
 
+// Ceiling on model items that are checked; the rest are ignored without a trace. schema.ts already cuts a real reply
+// to 30 (rule 11 of the prompt), so 40 only matters for a proposal that did not come through coerceProposal.
 const MAX_ITEMS = 40;
+// A budget or date item with no decisionId would otherwise settle nothing. Other kinds with null stay decision-less:
+// they show up in Review but cannot make a decision Confirmed.
 const defaultDecision = (k: Kind) => (k === 'budget' ? 'budget' : k === 'date' ? 'deadline' : null);
 
 export interface AnalyzeOptions { projectType?: ProjectType }
 
+/**
+ * Order matters: mask noise, check each proposed item (verifyItem), add what the rule scan finds that the model did
+ * not cover, flag conflicting values, then settle every checklist decision for the project type.
+ * `proposal` null means rules-only mode: no model ran, only the rule scan (rules.ts) contributes points.
+ * Every proposed item gets exactly one ProofEntry, so the Proof drawer can show what happened to all of them.
+ */
 export function analyze(original: string, proposal: Proposal | null, opts: AnalyzeOptions = {}): AnalysisResult {
   resetIds();
   const { masked: source, ignored } = maskNoise(original);
@@ -23,7 +39,10 @@ export function analyze(original: string, proposal: Proposal | null, opts: Analy
 
   const points: Point[] = [];
   const proof: ProofEntry[] = [];
-  const blocked: Range[] = []; // ranges of dropped/rejected items: the cue scan must ignore them
+  // Ranges of items that were dropped or rejected. The rule scan and the cue scan must ignore them, or the "₹40,000"
+  // we dropped as "my last developer charged" would come straight back as a vague word or a cue. A quote rejected as
+  // too broad lands here too, and it covers most of the request, so it switches those two scans off for that text.
+  const blocked: Range[] = [];
 
   if (proposal) {
     for (const item of proposal.items.slice(0, MAX_ITEMS)) {
@@ -37,7 +56,8 @@ export function analyze(original: string, proposal: Proposal | null, opts: Analy
     }
   }
 
-  // rule scan fills in vague wording and labelled fields (and loose numbers when no model ran)
+  // The rule scan fills in vague wording and labelled fields (and loose numbers when no model ran). A model point on
+  // the same words wins, so nothing is shown twice, and the rule scan never undoes a drop or a rejection.
   for (const rp of ruleScan(source, segs, { numbers: !proposal })) {
     const covered = points.some((p) => anyOverlap(p.ranges, rp.ranges));
     const isBlocked = anyOverlap(blocked, rp.ranges);
@@ -64,6 +84,17 @@ export function analyze(original: string, proposal: Proposal | null, opts: Analy
 }
 
 // ---------------------------------------------------------------- one item
+/**
+ * The checks, in the order they run. Each one can only make an item weaker or more honest, never stronger:
+ *  1. the quote must exist in the request (match.ts)            -> rejected
+ *  2. it must not swallow most of the request                   -> rejected
+ *  3. a price/date of the past or of someone else                -> dropped
+ *  4. polarity: "we don't have it" is not a refusal; a real "no" becomes excluded; a refusal with no "no" is Unclear
+ *  5. doubt, optional wording, "about", vague words, "we don't have it yet" -> Confirmed becomes Unclear (moved)
+ *  6. the stated value must lie inside the quote and be readable    -> otherwise Unclear
+ * The outcome and reason recorded here are what the Proof drawer shows. Pinned in tests/bakery.test.ts (the flagship
+ * case: a corrected, a dropped and a rejected item), tests/edge.test.ts and tests/stress.test.ts.
+ */
 function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof normalize>, segs: Range[]):
   { point?: Point; entry: ProofEntry } {
   const base = {
@@ -78,7 +109,10 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
 
   // A quote that swallows the whole request proves nothing about one point. A single clause is fine even in a
   // short message ("I need a landing page for my coaching class. Budget 8k."), so only quotes that run across
-  // several clauses count as too broad.
+  // several clauses count as too broad. The first version rejected on the 70% alone and lost the deliverable of
+  // exactly that message (samples/gold/PROMPT-LOG.md, "Remaining misses", dev-10).
+  // Pinned by tests/edge.test.ts, 'a quote that covers the whole multi-sentence request is rejected as too broad' and
+  // 'a whole-message quote is fine when the request is a single requirement'.
   const covered = ranges.reduce((n, r) => n + (r.end - r.start), 0);
   const touched = segs.filter((sg) => ranges.some((r) => r.start < sg.end && r.end > sg.start)).length;
   if (touched > 1 && covered / Math.max(1, source.trim().length) > 0.7)
@@ -89,7 +123,9 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
   const value = item.value && item.value.raw ? item.value : null;
   const hasNumeric = !!value && ['money', 'date', 'number', 'duration'].includes(value.type);
 
-  // a price or date that belongs to the past or to someone else is not a current requirement
+  // A price or date that belongs to the past or to someone else is not a current requirement: "my last developer
+  // charged ₹40,000". Dropped, not Unclear, so it is never asked about or shown as the budget (tests/bakery.test.ts,
+  // 'drops the past price from another developer'). Only numbers and budget/date items: a past feature is not a price.
   if (ctx.past && (hasNumeric || item.kind === 'budget' || item.kind === 'date'))
     return { entry: { ...base, outcome: 'dropped', reason: `not a current requirement: it refers to the past or to someone else (“${ctx.past}”)` } };
 
@@ -100,8 +136,16 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
   let outcome: ProofEntry['outcome'] = 'passed';
   let outcomeReason = 'the quote was found and the wording is specific';
 
-  // The model may call "photos humare paas nahi hai" an exclusion. The text says the client lacks them, not that they refuse them.
+  // The model may call "photos humare paas nahi hai" an exclusion. The text says the client lacks them, not that they
+  // refuse them. Tester 2 saw this ticked as "Not needed" with a "quote verified" badge, the worst bug of the user
+  // tests (docs/USER-TESTS.md). Pinned by tests/stress.test.ts, 'Hinglish "nahi hai" says something is not there, it
+  // does not refuse it'. A real refusal ("photos nahi chahiye") has ctx.negated and skips this line.
   if (ctx.lacks && !ctx.negated && polarity === 'excluded') { polarity = 'required'; outcome = 'corrected'; outcomeReason = 'the client says they do not have this yet, which is not the same as not needing it'; }
+  // Negation. Three outcomes: doubted ("not sure we need a blog") is Unclear, never excluded; a plain "no blog" turns
+  // a required item into an exclusion and widens the quote to include the "no", so the client's refusal is what the
+  // user sees (tests/context.test.ts, '"no blog but a contact form": one excluded, one required, and the quote shows
+  // the "no"'); and an item the model called excluded when the text has no negation is Unclear, because that "no" is
+  // not in the words.
   if (ctx.negated && !ctx.limit) {
     if (ctx.hedged) { status = 'unclear'; reasons.push('the client seems unsure whether this is needed'); }
     else if (polarity === 'required') {
@@ -113,14 +157,24 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
     status = 'unclear'; reasons.push('proposed as “not needed”, but no negation was found in the text');
   }
 
+  // Confirmed needs a clear statement. Doubt, a wish ("nice to have") and an approximate number all go to Unclear and
+  // say why in `reasons`; the user then sees the client's words and the question, not a guess.
   if (ctx.hedged && status === 'confirmed' && !ctx.negated) { status = 'unclear'; reasons.push('hedged wording'); }
-  // "we do not have photos yet": still needed, but the point is who supplies it, so it cannot be settled by this sentence
+  // "we do not have photos yet": still needed, but the point is who supplies it, so it cannot be settled by this
+  // sentence. Only for decisions that are things someone has to hand over or write; "we don't have a deadline yet" is
+  // not this.
   if (ctx.lacks && status === 'confirmed' && polarity === 'required' && ['media_assets', 'content_text', 'hosting_domain', 'features', 'backend_data'].includes(decisionId ?? ''))
-  { status = 'unclear'; reasons.push(`the client does not have this yet (“${ctx.lacks.trim()}”), so who provides it is still open`); }
+  { status = 'unclear'; reasons.push('the client says they do not have this yet, so who provides it is still open'); }
   if (ctx.soft && status === 'confirmed') { status = 'unclear'; reasons.push(`optional wording: “${ctx.soft}”`); }
 
+  // "about 6 pages", "around 50k": decided in code, because the model sometimes Confirmed them (tests/edge.test.ts,
+  // 'approximate numbers are never Confirmed').
   if (ctx.approx && hasNumeric && status === 'confirmed') { status = 'unclear'; reasons.push(`approximate number: “${ctx.approx}”`); }
 
+  // Vague words inside the quote. An entry tied to a decision only counts against a point on that decision, so
+  // "modern" in the same sentence does not make the page count vague (tests/bakery.test.ts, 'keeps the page count
+  // even though "modern" sits in the same sentence'). Entries with no decision ("etc", "easy") count against any
+  // point.
   for (const e of ctx.vague) {
     if (e.decisionId === null && hasNumeric) continue; // a quality word does not make a stated amount or date vague
     if (e.decisionId === null || e.decisionId === decisionId) {
@@ -130,6 +184,11 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
     }
   }
 
+  // The model's value.raw has to be written inside its own quote, or a number could ride in on a quote that never
+  // mentions it. Readable values get a canonical form (so "25k" and "25,000" are the same budget when conflicts are
+  // checked); unreadable or relative values ("next month") are Unclear and ask for the actual date. Pinned by
+  // tests/edge.test.ts, 'a model value that is not inside its quote is demoted'. The check looks at the whole stretch
+  // from the first to the last range, so a value in text skipped by an "…" still passes.
   let canon: string | null = null;
   if (value) {
     const foldedQuote = ` ${fold(source.slice(ranges[0].start, ranges[ranges.length - 1].end))} `;
@@ -148,12 +207,14 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
     }
   }
 
+  // The model said Unclear and no check above said why. Name what is missing, in terms of what the decision needs.
   if (item.label === 'unclear' && !reasons.length) {
     const need = decisionById(decisionId)?.requires;
     reasons.push(need === 'date' ? 'no exact date given' : need === 'money' ? 'no exact amount given'
       : need === 'number' ? 'no exact number given' : need === 'list' ? 'the full list was not given'
       : 'not specific enough to settle this');
   }
+  // "moved" only when the model said Confirmed and the code disagreed; an Unclear that stays Unclear just passed.
   if (status === 'unclear' && outcome === 'passed') {
     outcome = item.label === 'confirmed' ? 'moved' : 'passed';
     outcomeReason = reasons.join('; ');
@@ -169,6 +230,13 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
 }
 
 // ---------------------------------------------------------------- conflicts
+// Two Confirmed values for the same budget, deadline or page count that differ: both go Unclear and each names the
+// other. "Deadline 12 Jan. No wait, 10 Jan." gives two dates that disagree, so Unclear, never silently "the later
+// one" (tests/stress.test.ts, 'a self-correction is never read as a refusal'). We cannot yet tell a correction from a
+// contradiction; that is Round 3 improvement C. Only these three decisions: one answer is expected, while a feature
+// list may hold many values. Known limits: only Confirmed points are compared (PROMPT-LOG, ho-neg-03: a Confirmed
+// "₹10,000" next to an Unclear "we can spend ₹15,000 if needed"), and values are compared as canonical strings, so
+// "15 Jan" and "15 Jan 2027" count as different.
 const CONFLICT_DECISIONS = new Set(['budget', 'deadline', 'page_count']);
 function markConflicts(points: Point[]) {
   const by = new Map<string, Point[]>();
@@ -190,6 +258,16 @@ function markConflicts(points: Point[]) {
 }
 
 // ---------------------------------------------------------------- settle
+/**
+ * One DecisionResult per decision in the checklist of this project type; this is where "Missing" comes from.
+ *  Confirmed  a Confirmed point exists and it holds what the decision needs (an amount for budget, a full day and
+ *             month for a deadline), or it is an explicit exclusion. A "5 pages" quote does not settle a budget.
+ *  Unclear    something was said that did not settle it, or a related word appears with no point behind it (cue scan).
+ *  Missing    nothing found.
+ * One Confirmed point settles a decision even if another point on it is Unclear; compose.ts then lists the unsettled
+ * quote as "also mentioned, not settled" (PROMPT-LOG heldout, ho-hing-04: debatable, the colour is settled and the
+ * style is not).
+ */
 export function settle(source: string, type: ProjectType, points: Point[], blocked: Range[]): DecisionResult[] {
   const out: DecisionResult[] = [];
   const segs = segments(source);
@@ -198,13 +276,16 @@ export function settle(source: string, type: ProjectType, points: Point[], block
     const confirmed = mine.filter((p) => p.status === 'confirmed');
     const joined = confirmed.map((p) => p.quote).join(' ');
     const hasExcluded = confirmed.some((p) => p.polarity === 'excluded');
+    // reads the reason text written by markConflicts above: change one and the other must change with it
     const conflict = mine.some((p) => p.reasons.some((r) => r.startsWith('conflicts with')));
 
     if (confirmed.length && (hasExcluded || satisfies(d.requires, joined)))
       { out.push({ id: d.id, status: 'confirmed', pointIds: confirmed.map((p) => p.id) }); continue; }
     if (mine.length) { out.push({ id: d.id, status: 'unclear', pointIds: mine.map((p) => p.id), conflict }); continue; }
 
-    // independent cue scan: something relevant is mentioned but nothing settled it
+    // Independent cue scan, so a decision is not called Missing when the client did mention it ("hosting" with no
+    // proposed point). `negatedCue` lets compose.ts ask "you do not need this, correct?" instead of "what do you
+    // want?".
     const hit = cueHit(source, d.cues, d.minCueHits, blocked, d.id);
     if (hit) {
       const ctx = analyzeContext(source, segs, [hit.match]);
@@ -216,9 +297,16 @@ export function settle(source: string, type: ProjectType, points: Point[], block
 }
 
 // "logo" in "I need a logo" or "logo design for my startup" is the thing being ordered, not a question about
-// who supplies the logo.
+// who supplies the logo. Without this a logo job was asked "who provides the photos and logo?".
+// Pinned by tests/stress.test.ts, 'logo as the job is not a question about who supplies the logo'; "The logo will be
+// provided by me" still counts for media_assets. Only the media_assets decision is filtered (see cueHit).
 const LOGO_IS_THE_JOB = /\blogo\s+(?:design|designing|making|creation)\b|\b(?:design|create|make|build|need|want|get|redesign)\s+(?:\w+\s+){0,2}logo\b/iu;
 
+/**
+ * Look for a decision's cue words in the text itself, whatever the model proposed. Needs `minHits` different cue words
+ * (the checklist sets it), skips blocked ranges, and returns the first match plus a short stretch of its clause.
+ * The 28 and 14 characters are a small window around "logo", enough to see "design a logo" or "logo design".
+ */
 function cueHit(source: string, cues: string[], minHits: number, blocked: Range[], decisionId = ''): { match: Range; clause: Range } | undefined {
   const seen = new Set<string>();
   let first: Range | undefined;
@@ -242,7 +330,10 @@ function cueHit(source: string, cues: string[], minHits: number, blocked: Range[
   return undefined;
 }
 
-/** Show a short stretch of the clause around the cue, cut at word boundaries, so the quote stays readable. */
+/**
+ * Show a short stretch of the clause around the cue, cut at word boundaries, so the quote stays readable. This text is
+ * shown to the user and copied into the question ("You wrote ..."), so a whole run-on sentence is too much.
+ */
 function snippet(source: string, clause: Range, match: Range): Range {
   const W = 45;
   let start = Math.max(clause.start, match.start - W);
