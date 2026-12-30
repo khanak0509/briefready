@@ -41,11 +41,14 @@ const alt = (o: Record<string, number>, skip = '') =>
 // "do" is also English, so it is matched separately: "I can do 30k" must not turn into 2 (tests/values.test.ts,
 // 'does not read the English "do" as two'). The lookbehind skips "do" after words like can, will, to, I, we.
 const WORD_NUM =
-  `(?:(?:${alt(TENS)})[\\s-]+(?:${alt(ONES)})|saa?dhe\\s+(?:${alt(WORDS)})|half\\s+an?|(?<!\\b(?:can|could|will|would|should|must|to|i|we|you|please|pls)\\s+)do|(?:${alt(WORDS, 'do')}))(?:\\s+and\\s+a\\s+half)?`;
+  `(?:(?:${alt(TENS)})[\\s-]+(?:${alt(ONES)})|saa?dhe\\s+(?:${alt(WORDS)})|sa+[vw]a(?:\\s+(?:${alt(WORDS)}))?|paune?\\s+(?:${alt(WORDS)})|half\\s+an?|(?<!\\b(?:can|could|will|would|should|must|to|i|we|you|please|pls)\\s+)do|(?:${alt(WORDS, 'do')}))(?:\\s+and\\s+a\\s+half)?`;
 
 /** "twenty five" -> 25, "one and a half" -> 1.5, "saadhe teen" -> 3.5 */
 function wordValue(w: string): number {
   if (/^half\s+an?$/.test(w)) return 0.5;
+  // "sava lakh" = 1.25 lakh, "sava do lakh" = 2.25 lakh (a quarter more); "paune do lakh" = 1.75 lakh (a quarter less)
+  const quarter = w.match(/^(sa+[vw]a|paune?)(?:\s+(.+))?$/);
+  if (quarter) return (quarter[2] ? wordValue(quarter[2]) : 1) + (quarter[1].startsWith('p') ? -0.25 : 0.25);
   let n = /\s+and\s+a\s+half$/.test(w) || /^saa?dhe\s/.test(w) ? 0.5 : 0;
   for (const part of w.replace(/\s+and\s+a\s+half$/, '').split(/[\s-]+/)) n += WORDS[part] ?? 0;
   return n;
