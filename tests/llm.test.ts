@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { extract, LlmError, type LlmConfig } from '../src/server/llm';
+import { extract, LlmError, providersFromEnv, type LlmConfig } from '../src/server/llm';
 
 const A: LlmConfig = { name: 'adaption', baseUrl: 'https://a.test/v1', apiKey: 'k', model: 'm', adaption: true };
 const O: LlmConfig = { name: 'openai', baseUrl: 'https://o.test/v1', apiKey: 'k', model: 'm', adaption: false };
