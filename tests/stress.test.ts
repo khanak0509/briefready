@@ -85,3 +85,23 @@ describe('logo as the job is not a question about who supplies the logo', () => 
     expect(status(r, 'page_names').status).toBe('missing');
   });
 });
+
+describe('a doubt about the next item does not hedge this one', () => {
+  const text = 'We need an app where people can book classes, maybe pay too, not sure yet. Budget ₹60,000.';
+  it('", maybe pay too" hedges the payment, not the app or the booking', () => {
+    const r = analyze(text, proposal('app', [
+      item('i1', 'deliverable', 'confirmed', 'deliverable', ['We need an app']),
+      item('i2', 'feature', 'confirmed', 'features', ['people can book classes']),
+      item('i3', 'feature', 'unclear', 'online_payments', ['maybe pay too, not sure yet']),
+    ]));
+    expect(status(r, 'deliverable').status).toBe('confirmed');
+    expect(status(r, 'features').status).toBe('confirmed');
+    expect(status(r, 'online_payments').status).toBe('unclear');
+  });
+  it('"a blog, if possible" and "a blog, maybe." still hedge the blog', () => {
+    for (const t of ['I want a blog section, if possible. Budget ₹20,000.', 'I want a blog section, maybe. Budget ₹20,000.']) {
+      const r = analyze(t, proposal('website', [item('i1', 'feature', 'confirmed', 'features', ['a blog section'])]));
+      expect(status(r, 'features').status, t).toBe('unclear');
+    }
+  });
+});

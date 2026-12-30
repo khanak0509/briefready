@@ -40,7 +40,11 @@ function tail(post: string): string {
   const comma = words.search(/,(?=\s|$)/);
   if (comma < 0) return words;
   const doubt = new RegExp(`^,\\s*(?:${HEDGE_RE.source}|${SOFT_RE.source})`, 'iu');
-  return doubt.test(words.slice(comma)) ? words : words.slice(0, comma);
+  // ", maybe pay too" starts a new item with its own doubt. It only doubts the quote in front of it when it ends
+  // there (", maybe." / ", maybe later" / ", probably not") like ", if possible".
+  const newItem = /^,\s*(?:maybe|perhaps|probably|i think|i guess|might|shayad)\b(?!\s*(?:[.;:!?,)]|$|later|not\b|if\b|though\b|baad))/iu;
+  const fullAfter = post.slice(Math.max(0, post.search(/,(?=\s|$)/))); // the six-word window may cut the sentence mid-way
+  return doubt.test(words.slice(comma)) && !newItem.test(fullAfter) ? words : words.slice(0, comma);
 }
 
 /** Is the quoted text ruled out? Returns the place of the cue in front of it, if there is one. */
