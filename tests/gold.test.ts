@@ -4,6 +4,9 @@ import { maskNoise } from '../src/core/rules';
 import { analyze } from '../src/core/verify';
 import { contains, judge, loadGold, metrics, proposalsPath, traceable, validateGold, type GoldRequest, type ProposalFile } from '../scripts/eval';
 import { item, proposal } from './helpers';
+import { decisionsFor } from '../src/core/checklist';
+import { coerceProposal } from '../src/core/schema';
+import { fewShot, systemPrompt } from '../src/server/prompt';
 
 const DEV = 'samples/gold/dev.json';
 const HELD = 'samples/gold/heldout.json';
@@ -135,5 +138,24 @@ describe('known verifier bugs (found by the dev set)', () => {
       expect(r.proof.find((p) => p.itemId === 'i1')!.outcome).toBe('passed');
       expect(r.decisions.find((d) => d.id === 'deliverable')!.status).toBe('confirmed');
     }
+  });
+});
+
+describe('prompt few-shot examples', () => {
+  // A few-shot example with a quote the verifier would reject teaches the model to write bad quotes.
+  for (const [i, s] of fewShot().entries()) {
+    it(`example ${i + 1} verifies cleanly: every quote found, nothing dropped or rejected`, () => {
+      const text = s.user.replace(/^<REQUEST>\n|\n<\/REQUEST>$/g, '');
+      const p = coerceProposal(JSON.parse(s.assistant))!;
+      expect(p.items.length).toBe(JSON.parse(s.assistant).items.length);
+      const r = analyze(text, p);
+      const bad = r.proof.filter((e) => e.outcome === 'rejected' || e.outcome === 'dropped');
+      expect(bad.map((e) => `${e.itemId}: ${e.reason}`)).toEqual([]);
+      for (const it of p.items) expect(decisionsFor(p.projectType).map((d) => d.id)).toContain(it.decisionId);
+    });
+  }
+  it('system prompt plus examples stay under about 2,500 tokens', () => {
+    const chars = systemPrompt().length + fewShot().reduce((n, s) => n + s.user.length + s.assistant.length, 0);
+    expect(chars / 4).toBeLessThan(2500);
   });
 });
