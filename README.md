@@ -73,13 +73,7 @@ That is the difference: not smarter answers, but **answers you can check**. (Thr
 
 ## How it works: the model suggests, our code decides
 
-```
-paste ─► mask noise ─► rule scan ─► ONE model call ─► verify ─► settle ─► compose
-         chat headers   vague words   choices and       every      each        brief, checklist,
-         signatures     "Budget:"     quote fragments   quote      decision    questions: all from
-         notes to an AI (no model)    never sentences   checked    gets a      fixed templates and
-                                                                    status      verified quotes
-```
+![The six steps: mask noise, rule scan, one model call, verify, settle, compose. Only step 3 calls a model.](docs/img/pipeline.svg)
 
 A language model that paraphrases and fills gaps writes a brief that *sounds* right and is wrong. So here the model **never writes anything you read**. It can only point at words in the request. Our code then:
 
