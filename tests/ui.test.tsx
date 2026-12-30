@@ -110,6 +110,20 @@ describe('editing and copying', () => {
     expect(print).toHaveBeenCalled();
   });
 
+  it('typing in a To be confirmed line keeps the row in place and the answered question leaves the message', () => {
+    render(<App />);
+    const field = () => screen.getByLabelText('Deadline') as HTMLTextAreaElement;
+    const before = document.querySelector('pre[aria-label="Message preview"]')!.textContent!;
+    expect(before).toMatch(/deadline|date/i);
+    const node = field();
+    fireEvent.change(node, { target: { value: 'B' } });
+    fireEvent.change(field(), { target: { value: 'Before 20 March' } });
+    expect(field()).toBe(node); // same element: not rebuilt, so the cursor survives
+    expect(field().value).toBe('Before 20 March');
+    expect(screen.getByText(/filled in by you/i)).toBeTruthy();
+    expect(document.querySelector('pre[aria-label="Message preview"]')!.textContent).not.toMatch(/deadline|date/i);
+  });
+
   it('copies the WhatsApp message', async () => {
     render(<App />);
     fireEvent.click(screen.getAllByRole('button', { name: /copy for whatsapp/i })[0]);
