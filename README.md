@@ -95,21 +95,21 @@ We wrote 40 client messages (clear, vague, negated, Hinglish, with hidden instru
 
 | | requests / decisions | right status | Confirmed points that are the client's exact words |
 |---|---|---|---|
-| no model at all (baseline) | 15 / 78 | 35.9% | – |
+| no model at all (baseline), same held-out set | 25 / 131 | 29.8% | nothing Confirmed |
 | tuned-on set, final | 15 / 78 | 97.4% | 57 of 57 |
-| **held-out, first and only run** | 25 / 130 | **93.8%** | 93 of 93 |
-| held-out, re-scored after fixing bugs it exposed* | 25 / 131 | 93.9% | 94 of 94 |
+| **held-out, first and only run** | 25 / 130 | **93.8%** (122 of 130) | 93 of 93 |
+| held-out, re-scored after fixing what it exposed* | 25 / 131 | 95.4% (125 of 131) | 92 of 92 |
 
-\*Not a clean test any more: after reading its mistakes we fixed the checker and corrected two labels. The first held-out row is the clean one; it is saved in [`samples/gold/PROMPT-LOG.md`](samples/gold/PROMPT-LOG.md), and the command below prints the last row.
+\*Not a clean test any more: after reading its mistakes we fixed the checker (twice) and corrected two labels. The first held-out row is the clean one; every step is in [`samples/gold/PROMPT-LOG.md`](samples/gold/PROMPT-LOG.md), and the command below prints the last row.
 
 Things we would rather you hear from us:
 
-- “Exact words” is true **by design** (the checker rejects everything else). What we measure is whether the *label* is right: about **94%**.
+- “Exact words” is true **by design**: the checker rejects any Confirmed quote that is not in the client's text, ignoring case, punctuation and spacing. What we measure is whether the *label* is right: about **94%** of what we marked Confirmed was right on the first run (precision 94.0%).
 - The expected answers were drafted with AI help, then checked by two teammates: Pankaj labelled all 130 decisions blind and compared (127 matched his reading), and Nayan, who built the set, reviewed it too. Two labels were corrected where both agreed (both corrections *lowered* the score), one is still contested, and every disagreement is in [`samples/gold/README.md`](samples/gold/README.md). Treat the figures as provisional.
 - The model varies from run to run (the same prompt scored 94.9% and 96.2%), so we treat a change under 2 points as noise. [`samples/gold/PROMPT-LOG.md`](samples/gold/PROMPT-LOG.md) lists every prompt change, including the one that made things **worse** and was reverted.
 - 25 held-out requests and one model is a small sample.
 
-Reproduce it offline: `npx tsx scripts/eval.ts --cached samples/gold/heldout.json` prints the last row (93.9%, 131 decisions, after the label review).
+Reproduce it offline: `npx tsx scripts/eval.ts --cached samples/gold/heldout.json` prints the last row (95.4%, 131 decisions). The no-model baseline is `--rules` instead of `--cached`.
 
 ---
 
@@ -144,7 +144,7 @@ npx tsx scripts/bench-models.ts gpt-5.4-mini gpt-4o-mini          # why we chose
 
 **Stack:** React 19 + TypeScript (Vite), Tailwind CSS v4, one shared pure-TypeScript core (browser, server and tests run the *same* code), zod, a Vercel serverless function in Mumbai, Vitest. The model is `gpt-5.4-mini` ([why](docs/MODEL-BENCHMARK.md)).
 **Server safeguards:** exact-host origin check, 6,000-character limit, cache, daily call cap, 20 s model budget with fallbacks, `GET /api/health` (never shows keys).
-**Privacy:** no accounts, no database, nothing stored by us. Text goes to the model provider unless you tick **Keep in my browser**. A draft stays in your browser only.
+**Privacy:** no accounts and no database. The server keeps recent results in memory for up to an hour (a cache), and a draft of your request stays in your browser only. Text goes to the model provider unless you tick **Keep in my browser**.
 
 ```
 src/core/      the verification engine: normalise, match, context, values, rules, settle, compose, decision checklists
