@@ -87,6 +87,29 @@ describe('editing and copying', () => {
     fireEvent.click(screen.getByText('reset'));
     expect((screen.getByLabelText('Budget') as HTMLInputElement).value).toBe('₹25,000');
   });
+  it('has a download button and a print-only brief with quotes, open points and the original', () => {
+    const click = vi.fn();
+    const create = vi.spyOn(document, 'createElement');
+    URL.createObjectURL = vi.fn(() => 'blob:x'); URL.revokeObjectURL = vi.fn();
+    render(<App />);
+    const doc = document.querySelector('.print-only') as HTMLElement;
+    expect(doc).toBeTruthy();
+    expect(doc.textContent).toMatch(/Project brief \(draft\)/);
+    expect(doc.textContent).toMatch(/To be confirmed with the client/);
+    expect(doc.textContent).toMatch(/Original request/);
+    expect(doc.textContent).toMatch(/“[^”]+”/); // at least one quoted line of proof
+    create.mockImplementation(((tag: string) => {
+      const el = Object.getPrototypeOf(document).createElement.call(document, tag);
+      if (tag === 'a') el.click = click;
+      return el;
+    }) as typeof document.createElement);
+    fireEvent.click(screen.getByRole('button', { name: /^download$/i }));
+    expect(click).toHaveBeenCalled();
+    const print = vi.fn(); vi.stubGlobal('print', print);
+    fireEvent.click(screen.getByRole('button', { name: /print \/ pdf/i }));
+    expect(print).toHaveBeenCalled();
+  });
+
   it('copies the WhatsApp message', async () => {
     render(<App />);
     fireEvent.click(screen.getAllByRole('button', { name: /copy for whatsapp/i })[0]);

@@ -1,10 +1,11 @@
 import {
-  CheckCircle2, ClipboardCopy, Download, FileText, HelpCircle, Info, Mail, MessageSquareText, PencilLine, Play, ShieldCheck, Sparkles, Trash2, TriangleAlert, X,
+  CheckCircle2, ClipboardCopy, Download, FileText, Printer, HelpCircle, Info, Mail, MessageSquareText, PencilLine, Play, ShieldCheck, Sparkles, Trash2, TriangleAlert, X,
 } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Toaster, toast } from 'sonner';
 import { API_MESSAGES, ApiError, fetchProposal } from './api';
 import { copyText, download } from './clipboard';
+import { PrintView } from './ui/PrintView';
 import {
   briefMarkdown, buildBrief, buildChecklist, buildQuestions, questionsText, readiness, type BriefLine,
 } from './core/compose';
@@ -440,7 +441,12 @@ export default function App() {
                       </section>
 
                       <section id="brief" className="scroll-mt-16">
-                        <SectionTitle action={<span className="text-[12px] text-ink-4">Built only from verified quotes. Edit any line.</span>}>Brief and checklist</SectionTitle>
+                        <SectionTitle action={
+                          <span className="flex items-center gap-1.5">
+                            <span className="hidden md:inline text-[12px] text-ink-4 mr-1">Built only from verified quotes. Edit any line.</span>
+                            <Button size="sm" icon={<Download size={13} />} onClick={() => { download('project-brief.md', md); toast.success('Brief downloaded as project-brief.md'); }}>Download</Button>
+                            <Button size="sm" icon={<Printer size={13} />} onClick={() => window.print()}>Print / PDF</Button>
+                          </span>}>Brief and checklist</SectionTitle>
                         <Card className="overflow-hidden">
                           <Brief lines={lines} edits={edits} activeId={activeDecision}
                             onEdit={(id, v) => setEdits((e) => { const n = { ...e }; if (v === null) delete n[id]; else n[id] = v; return n; })}
@@ -486,6 +492,10 @@ export default function App() {
         <ErrorBoundary onError={() => { setPaletteOpen(false); toast.error('Quick actions could not load. Check your connection and try ⌘K again.'); }} fallback={() => null}>
           <Suspense fallback={null}><CommandPalette setOpen={setPaletteOpen} actions={palette} /></Suspense>
         </ErrorBoundary>
+      )}
+      {!nothing && !loading && !fresh && !empty && (
+        <PrintView title={title} typeLabel={TYPE_LABEL[result.projectType]} lines={finalLines} checklist={checklistOut} questions={chosen}
+          source={result.source} edited={Object.keys(edits).length > 0} />
       )}
       <Toaster position="bottom-right" toastOptions={{ className: '!rounded-xl !border-line !shadow-[var(--shadow-pop)] !text-[13.5px]' }} />
 
