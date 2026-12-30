@@ -1,0 +1,8 @@
+Hi Khanak,
+
+Following up on our call. As discussed we want to revamp our company site (acme-logistics.in). Current site is on WordPress and slow. The old agency quoted ₹1.2 lakh but we feel that's too much; we were thinking something in the 60-80k range. We need it live by end of January. Pages: Home, About, Services (6), Fleet, Contact. Also tracking widget — API will be provided by our IT team. Please DO NOT change the logo or brand colours.
+
+Thanks,
+Priya Menon
+Operations Manager | Acme Logistics
+priya@acme-logistics.in | +91 98765 43210
