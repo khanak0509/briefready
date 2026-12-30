@@ -75,8 +75,8 @@ Recorded as `it.fails` tests in `tests/gold.test.ts`, since `verify.ts` belongs 
 
 ## Heldout (run once, final prompt E, 30 Dec 2026)
 `npx tsx scripts/eval.ts --live samples/gold/heldout.json`, 25 requests, 130 labelled decisions. Not re-run,
-and nothing in the prompt or the labels was changed after seeing it. **The heldout labels have not yet been
-reviewed by two people** (see `README.md`), so these numbers are provisional.
+and nothing in the prompt or the labels was changed after seeing it. The labels were reviewed by two
+people afterwards and two were corrected (see the last section); this table is from **before** that review.
 
 | status acc. | conf. precision | conf. recall | missing recall | macro-F1 | unsupported | polarity err. | traceability | tokens in | median / p95 ms |
 |---|---|---|---|---|---|---|---|---|---|

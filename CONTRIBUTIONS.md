@@ -26,4 +26,4 @@ More than 100 commits. Owns the whole product shell and the pipeline that joins 
 * **Tests:** `tests/gold.test.ts`, `api.test.ts`.
 
 ## Still open (we say so rather than hide it)
-* The expected answers in `samples/gold/heldout.json` were drafted with AI assistance. Nayan and Pankaj each review every label independently and record disagreements in `samples/gold/README.md`. Until that is done the held-out figures are provisional.
+* The expected answers in `samples/gold/heldout.json` were drafted with AI assistance, then reviewed label by label by Nayan and Pankaj (30 Dec). Two labels were changed where both agreed; one (ho-clear-02 / store_publishing) is still contested. Details: `samples/gold/README.md`. The figures stay marked provisional until that one is settled.

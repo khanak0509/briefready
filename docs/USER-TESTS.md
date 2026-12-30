@@ -3,6 +3,19 @@
 Two people outside the team (a freelancer and a student) try BriefReady on the live link with **no help from us**.
 Results are written here, including what went wrong. Status: **both testers done on 30 Dec 2026 (a BTech student and a freelance designer); a third test is welcome.**
 
+## The count behind "23 problems"
+
+| who | real problems found | all fixed? |
+|---|---|---|
+| Tester 1 (BTech student) | 4 | yes |
+| Tester 2 (freelance designer) | 9 | yes |
+| Nayan Patidar (break-it test) | 6 | yes |
+| Pankaj Parmar (break-it test) | 4 | yes |
+| **Total** | **23** | **yes** |
+
+Not counted, and not fixed on purpose: a family disagreement the tool does not flag (“cousin said minimal, mummy wants a chef
+mascot”, Round 3 improvement C). Each table below also lists findings we judged *not* to be bugs, and says why.
+
 ## Script (10 minutes each)
 1. Open https://briefready-gilt-nine.vercel.app on your own phone or laptop. Say aloud what you think the page is for. (Do not help.)
 2. Paste a real or invented client request you have seen. Press Analyse.

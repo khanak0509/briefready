@@ -5,7 +5,7 @@ Client messages with the result a careful freelancer would expect, used to measu
 | file | requests | used for |
 |---|---|---|
 | `dev.json` | 15 | tuning the prompt and finding checker bugs. Fine to look at as often as needed. |
-| `heldout.json` | 25 (5 × clear, vague, negation, hinglish, injection/difficult) | measured **once**, at the end. Frozen: never edited to make a score look better. |
+| `heldout.json` | 25 (5 × clear, vague, negation, hinglish, injection/difficult) | measured **once**, at the end. Frozen: never edited to raise a score. (Two labels were corrected after the review, with both reviewers agreeing; both corrections lowered the score. See below.) |
 | `proposals-<file>.json` | | the model replies from the last `--live` run, so `--cached` works offline and in CI |
 | `metrics-<file>.json` | | the numbers from the runs reported in `PROMPT-LOG.md` |
 
