@@ -7,8 +7,9 @@ import { API_MESSAGES, ApiError, fetchProposal } from './api';
 import { copyText, download } from './clipboard';
 import { PrintView } from './ui/PrintView';
 import {
-  briefMarkdown, buildBrief, buildChecklist, buildQuestions, questionsText, readiness, type BriefLine,
+  briefMarkdown, buildBrief, buildChecklist, buildQuestions, questionsText, readiness, TBC, type BriefLine,
 } from './core/compose';
+import { decisionById } from './core/checklist';
 import { maskNoise } from './core/rules';
 import type { AnalysisResult, DecisionResult, Point, ProjectType, Proposal } from './core/types';
 import { analyze } from './core/verify';
@@ -197,7 +198,13 @@ export default function App() {
 
   // ---- output
   const finalLines = lines.map((l) => (edits[l.decisionId] !== undefined ? { ...l, text: edits[l.decisionId] } : l));
-  const chosen = questions.filter((q) => picked[q.decisionId] ?? q.priority <= 2);
+  // A line the user filled in is answered: it stops being asked and stops blocking. It is NOT counted as Confirmed,
+  // because Confirmed means "the client's own words say so".
+  const filledIds = new Set(lines.filter((l) => l.status !== 'confirmed' && (edits[l.decisionId] ?? '').trim() !== '' && edits[l.decisionId] !== TBC).map((l) => l.decisionId));
+  const openQuestions = questions.filter((q) => !filledIds.has(q.decisionId));
+  const blockers = result.decisions.filter((d) => d.status !== 'confirmed' && !filledIds.has(d.id)).map((d) => decisionById(d.id)!).filter((d) => d.priority === 1).map((d) => d.title);
+  const settledNow = ready.settled + filledIds.size;
+  const chosen = openQuestions.filter((q) => picked[q.decisionId] ?? q.priority <= 2);
   const wa = questionsText(chosen, 'whatsapp');
   const em = questionsText(chosen, 'email');
   const checklistOut = checklist.map((c) => ({ ...c, done: checks[c.decisionId] ?? c.done }));
@@ -213,7 +220,7 @@ export default function App() {
     ? { tone: 'blue' as const, title: sample ? 'Cached sample' : 'Ready', body: sample ? 'Pre-computed result, no model call.' : 'Paste a request to start.' }
     : result.mode === 'full' ? { tone: 'green' as const, title: 'Model + rules', body: 'Quotes checked in your browser.' }
     : { tone: 'yellow' as const, title: 'Rules only', body: phase === 'rules' ? 'Model is refining…' : 'No model result for this text.' };
-  const blocked = ready.blockers.length > 0;
+  const blocked = blockers.length > 0;
   const loading = phase === 'rules' && !keepLocal;
   const fresh = !analysedText.trim();
   const nothing = fresh || empty;
@@ -366,17 +373,18 @@ export default function App() {
                       {blocked ? <TriangleAlert size={18} className="mt-0.5 shrink-0" /> : <CheckCircle2 size={18} className="mt-0.5 shrink-0" />}
                       <div>
                         <div className="font-semibold text-[15px]">{empty ? 'Nothing to review yet' : blocked ? 'Needs answers' : 'Ready to start'}</div>
-                        <div className="text-[12.5px] opacity-90">{empty ? 'Paste a project request.' : blocked ? `Blocking: ${ready.blockers.join(', ')}` : 'Scope, price and deadline are settled.'}</div>
+                        <div className="text-[12.5px] opacity-90">{empty ? 'Paste a project request.' : blocked ? `Blocking: ${blockers.join(', ')}` : 'Scope, price and deadline are settled.'}</div>
                       </div>
                     </div>
                     <div>
-                      <div className="flex items-baseline justify-between mb-1.5"><span className="text-[13px] text-ink-2">Decisions settled</span><span className="tabular-nums text-[13px]"><b>{ready.settled}</b><span className="text-ink-4"> / {ready.total}</span></span></div>
-                      <Bar value={ready.total ? ready.settled / ready.total : 0} />
+                      <div className="flex items-baseline justify-between mb-1.5"><span className="text-[13px] text-ink-2">Decisions settled</span><span className="tabular-nums text-[13px]"><b>{settledNow}</b><span className="text-ink-4"> / {ready.total}</span></span></div>
+                      <Bar value={ready.total ? settledNow / ready.total : 0} />
                     </div>
                     <ul className="text-[13px] divide-y divide-line-subtle">
                       <Row label="Confirmed" value={s.confirmed} icon={<CheckCircle2 size={14} className="text-green" />} />
                       <Row label="Unclear" value={s.unclear} icon={<HelpCircle size={14} className="text-yellow" />} />
                       <Row label="Missing" value={s.missing} icon={<TriangleAlert size={14} className="text-red" />} />
+                      {filledIds.size > 0 && <Row label="Filled in by you" value={filledIds.size} icon={<PencilLine size={14} className="text-accent" />} />}
                       <Row label="Conflicting answers" value={conflicts} icon={<TriangleAlert size={14} className={conflicts ? 'text-red' : 'text-ink-4'} />} />
                     </ul>
                     <div className="rounded-lg bg-surface px-3 py-2.5 text-[12.5px] space-y-1.5">
@@ -398,7 +406,7 @@ export default function App() {
                       <Button icon={<ClipboardCopy size={14} />} onClick={() => void copy('Brief', md)}>Brief</Button>
                     </div>
                     <Button variant="ghost" className="w-full" icon={<Download size={14} />} onClick={() => download('project-brief.md', md)}>Download .md</Button>
-                    <p className="text-[12px] text-ink-4">{chosen.length} question{chosen.length === 1 ? '' : 's'} selected. Nothing is sent automatically.</p>
+                    <p className="text-[12px] text-ink-4">{chosen.length} question{chosen.length === 1 ? '' : 's'} selected{chosen.length > 8 ? `; the message holds the 8 most important` : ''}. Nothing is sent automatically.</p>
                   </Card>
                     </>
                   )}
@@ -459,10 +467,10 @@ export default function App() {
                       <section id="questions" className="scroll-mt-16">
                         <SectionTitle>Questions for the client</SectionTitle>
                         <Card className="overflow-hidden">
-                          <Questions qs={questions} selected={picked} onToggle={(id, v) => setPicked((p) => ({ ...p, [id]: v }))} />
-                          {questions.length > 0 && (
+                          <Questions qs={openQuestions} selected={picked} onToggle={(id, v) => setPicked((p) => ({ ...p, [id]: v }))} />
+                          {openQuestions.length > 0 && (
                             <div className="border-t border-line bg-surface p-4">
-                              <div className="text-[12px] font-medium uppercase tracking-[0.04em] text-ink-3 mb-2">Message preview · {chosen.length} questions</div>
+                              <div className="text-[12px] font-medium uppercase tracking-[0.04em] text-ink-3 mb-2">Message preview · {Math.min(chosen.length, 8)} of {chosen.length} selected questions</div>
                               <pre tabIndex={0} aria-label="Message preview" className="msg whitespace-pre-wrap font-sans text-[14px] leading-[21px] rounded-xl rounded-tl-sm border border-green-line bg-green-bg px-4 py-3 max-w-[560px] max-h-[320px] overflow-auto">{wa}</pre>
                               <div className="mt-3 flex gap-2 flex-wrap">
                                 <Button variant="primary" icon={<MessageSquareText size={14} />} onClick={() => void copy('WhatsApp message', wa)}>Copy for WhatsApp</Button>
