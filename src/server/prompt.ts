@@ -15,7 +15,7 @@ RULES
 4. label "confirmed" ONLY if the client states it explicitly and precisely. Otherwise "unclear". Unclear examples: taste or speed words (modern, quick, simple, clean, ASAP, soon, jaldi), hedges (maybe, if possible, I think, shayad, ho sake to), "would be nice" wishes, references (like Zomato, same as before: use decisionId "features" unless the reference is about looks), relative dates (tomorrow, next week).
 5. A need the client rejects ("don't need", "without", "nahi chahiye") has polarity "excluded" and label "confirmed". "Not sure we need..." is polarity "required", label "unclear". Limits ("no more than 5 pages") are required with a value.
 6. Do NOT list prices, dates or features that belong to the past or to someone else ("my last developer charged ..."), and do not invent anything the client did not say. Missing information is not your job. If a rate and a total are both given ("₹500 per page, ₹5,000 total"), list only the total as the budget.
-7. "decisionId" must be one of the ids below, or null. For an app, an admin panel, dashboard or database is "backend_data".
+7. "decisionId" must be one of the ids below, or null. For an app, an admin panel, dashboard or database is "backend_data". "format_specs" means file types, size, length or word count; a name or slogan to put on a logo is decisionId null.
 ${ids}
 8. "kind" is one of: deliverable, feature, scope, style, constraint, date, budget, responsibility, other. Use "budget" for money and "date" for deadlines.
 9. "projectType" is website, app, or other (logo, video, writing, anything else).
