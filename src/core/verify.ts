@@ -204,13 +204,23 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
       else if (value.type === 'date' && isRelativeDate(value.raw!)) {
         status = 'unclear'; reasons.push('a relative date; ask for the actual date');
       }
+      // "5-7 pages" is a range the client has not decided yet. (A budget range is different: "₹30k-40k" is an amount
+      // they stated, so it stays Confirmed, see the ₹60,000 - 75,000 example in README.) Found by Nayan's break-it test.
+      else if (value.type === 'number' && ['page_count', 'revisions'].includes(decisionId ?? '') && /\d\s*(?:-|–|—|to|se|ya|or)\s*\d/i.test(value.raw!)) {
+        status = 'unclear'; reasons.push('a range, not a number yet: the client has not decided');
+      }
     }
   }
 
   // The model said Unclear and no check above said why. Name what is missing, in terms of what the decision needs.
   if (item.label === 'unclear' && !reasons.length) {
     const need = decisionById(decisionId)?.requires;
-    reasons.push(need === 'date' ? 'no exact date given' : need === 'money' ? 'no exact amount given'
+    // When the value itself reads as exact ("By Jan 31st"), saying "no exact date given" would be false. The doubt is
+    // then the model's, about the wording around it, and the reason says so.
+    const d = need === 'date' && value?.raw ? parseDate(value.raw) : null;
+    const exact = (d && d.day && d.month && !isRelativeDate(value!.raw!)) || (need === 'money' && value?.raw && parseMoney(value.raw) && !ctx.approx);
+    if (exact) reasons.push(`the model was unsure about the wording around this ${need === 'date' ? 'date' : 'amount'}, although the value itself reads as exact: please check it`);
+    else reasons.push(need === 'date' ? 'no exact date given' : need === 'money' ? 'no exact amount given'
       : need === 'number' ? 'no exact number given' : need === 'list' ? 'the full list was not given'
       : 'not specific enough to settle this');
   }
