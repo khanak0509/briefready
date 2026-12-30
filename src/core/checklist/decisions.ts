@@ -124,7 +124,7 @@ export const DECISIONS: DecisionDef[] = [
     "priority": 2,
     "requires": "list",
     "cues": [
-      "\\b(?:home|about(?: us)?|contact|menu|services?|gallery|portfolio|pricing|faq|blog|testimonials?|products?)\\b"
+      "\\b(?:home|about(?: us)?|contact|menu|services?|gallery|portfolio|pricing|faq|blog|testimonials?)\\b"
     ],
     "minCueHits": 2,
     "question": "Which pages do you want? (for example Home, About, Menu, Contact)",
@@ -186,7 +186,6 @@ export const DECISIONS: DecisionDef[] = [
       "\\bcolou?rs?\\b",
       "\\bbrand",
       "\\btheme\\b",
-      "\\blogo\\b",
       "\\bfont\\b",
       "\\bmodern\\b",
       "\\bclean\\b",

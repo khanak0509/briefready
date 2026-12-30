@@ -199,7 +199,7 @@ export function settle(source: string, type: ProjectType, points: Point[], block
     if (mine.length) { out.push({ id: d.id, status: 'unclear', pointIds: mine.map((p) => p.id), conflict }); continue; }
 
     // independent cue scan: something relevant is mentioned but nothing settled it
-    const hit = cueHit(source, d.cues, d.minCueHits, blocked);
+    const hit = cueHit(source, d.cues, d.minCueHits, blocked, d.id);
     if (hit) {
       const ctx = analyzeContext(source, segs, [hit.match]);
       out.push({ id: d.id, status: 'unclear', pointIds: [], cue: hit.clause, negatedCue: ctx.negated && !ctx.limit && !ctx.hedged });
@@ -209,7 +209,11 @@ export function settle(source: string, type: ProjectType, points: Point[], block
   return out;
 }
 
-function cueHit(source: string, cues: string[], minHits: number, blocked: Range[]): { match: Range; clause: Range } | undefined {
+// "logo" in "I need a logo" or "logo design for my startup" is the thing being ordered, not a question about
+// who supplies the logo.
+const LOGO_IS_THE_JOB = /\blogo\s+(?:design|designing|making|creation)\b|\b(?:design|create|make|build|need|want|get|redesign)\s+(?:\w+\s+){0,2}logo\b/iu;
+
+function cueHit(source: string, cues: string[], minHits: number, blocked: Range[], decisionId = ''): { match: Range; clause: Range } | undefined {
   const seen = new Set<string>();
   let first: Range | undefined;
   for (const c of cues) {
@@ -219,6 +223,8 @@ function cueHit(source: string, cues: string[], minHits: number, blocked: Range[
       if (!m[0]) { re.lastIndex++; continue; }
       const r = { start: m.index, end: m.index + m[0].length };
       if (blocked.some((b) => overlaps(b, r))) continue;
+      if (decisionId === 'media_assets' && /^logos?$/i.test(m[0]) &&
+        LOGO_IS_THE_JOB.test(source.slice(Math.max(0, m.index - 28), m.index + m[0].length + 14))) continue;
       seen.add(m[0].toLowerCase());
       first = first ?? r;
     }
