@@ -66,3 +66,14 @@ Not an outside user, but the same method: 14 messages against the live endpoint,
 | "Website with 5-7 pages" was Confirmed as "5-7" | **real, our call** | a page or revision range is Unclear ("a range, not a number yet"). A budget range stays Confirmed on purpose: it is an amount the client stated |
 | "By Jan 31st": the model said Unclear and the UI explained it as "no exact date given", which is false | real (wrong explanation) | the explanation now says the model was unsure about the wording although the date reads as exact. The status stays Unclear on purpose: code never upgrades a doubt. Why the model hesitated is a prompt question |
 | A 6,493-character message lost its budget and deadline (written after character 6,000) with only a small note | **real** | a yellow warning in the editor and in the banner says how many characters were not read and what that does to the result |
+
+## Teammate break-it test (Pankaj Parmar, 30 Dec 2026, on the live site)
+27 made-up messages sent to the live endpoint; the bad ones were opened in the real page. The four examples we asked for
+("agle mahine ki 15 tarikh", "20-25k", "dedh lakh tak", "pachaas hazaar") all worked. Four bugs:
+
+| finding | real? | what we did |
+|---|---|---|
+| **A stated budget or deadline was Confirmed as "Not needed", with "quote verified"**: "Budget 10k nahi 12k hai", "My budget is not 10k, it is 12k", "deadline 5 march nahi 15 march" | **real, serious** | a stated amount or date is never turned into "Not needed". It becomes Unclear ("the client contrasts two values: ask which one is meant"). Choosing the right one automatically is Round 3 C. "Main 20k dunga, ek paisa zyada nahi" is a limit and stays a budget |
+| "budget 15k se 20k ke beech" / "between 15k and 20k" kept as only 15k, or marked as conflicting with itself | **real** | when the whole quote reads as a range and the model's number is one end of it, the range is the value; two values read from the same words are no longer a conflict |
+| "Login ki zaroorat nahi hai" (login is not needed) went to Unclear instead of Not needed | **real** (a side effect of our own "nahi hai" fix) | "zaroorat nahi hai" and "need nahi hai" are refusals; plain "nahi hai" still means "there isn't any" |
+| "5 feb ko dukaan khul rahi hai" (the shop opens on 5 Feb) was Confirmed as the logo's deadline | judgement call, **fixed the safe way** | a date on which something happens (opening, launch, event) with no "by / before / tak / chahiye / deadline" in the same clause is Unclear and asked about |
