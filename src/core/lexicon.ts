@@ -140,7 +140,8 @@ export const NEG_IGNORE_RE = new RegExp(
     "(?:do\\s?n'?t|do not|does\\s?n'?t|does not|won'?t|will not|can'?t|cannot)\\s+not\\s+(?:need|want|require|have)",
     // "nahi hai" says something is not there ("photos humare paas nahi hai", "budget zyada nahi hai"), it does not refuse it.
     // Refusals are "nahi chahiye", "nahi lena", "mat karo", "bina".
-    '(?:nahi|nhi|nahin)\\s+(?:hai|hain|tha|the|hoga|hogi)',
+    // ...except "login ki zaroorat nahi hai" / "need nahi hai": that one IS a refusal (Pankaj's break-it test)
+    '(?<![zj]a+r(?:oo?|u)+rat\\s)(?<!need\\s)(?:nahi|nhi|nahin)\\s+(?:hai|hain|tha|the|hoga|hogi)',
     // "not decided yet" is not "not needed": "abhi socha nahi", "deadline fix nahi hai", "decide nahi kiya"
     '(?:socha|decide|fix|final|tay|dekha)(?: kiya)? (?:nahi|nhi|nahin)(?: hai)?',
   ].map((x) => `\\b${x}\\b`).join('|') + `|${HI_NOT_DECIDED}`, 'giu');
@@ -171,7 +172,7 @@ export const LIMIT_RE = new RegExp(
   `(?:\\s+(?:budget|price|pages|of|is|hai|about)){0,3}\\s*${AMT}`, 'iu');
 // the same after the amount: "5 pages max", "30k se zyada nahi", and "50K (NOT MORE!!)", which was once shown as an
 // excluded budget (tests/stress.test.ts, '"50K (NOT MORE!!)" is a budget limit, not an excluded budget').
-export const LIMIT_POST_RE = /(?:\bmax(?:imum)?|\btops|\bat most|\bor less|\b(?:not|no) more(?! than)|\bnot (?:above|over|beyond)|\bse (?:zyada|jyada|upar|kam) (?:nahi|nhi|nahin|mat))\b/iu;
+export const LIMIT_POST_RE = /(?:\bmax(?:imum)?|\btops|\bat most|\bor less|\b(?:not|no) more(?! than)|\bnot (?:above|over|beyond)|\bse (?:zyada|jyada|upar|kam) (?:nahi|nhi|nahin|mat)|\b(?:zyada|jyada) (?:nahi|nhi|nahin)(?!\s+hai))\b/iu;
 
 // Reference to a price/date that belongs to the past or to someone else. verifyItem drops such a number instead of
 // asking about it. "last date to register" must stay a date, so "last" only counts with time, year, developer,
