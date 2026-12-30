@@ -55,13 +55,16 @@ export const SOFT_RE = new RegExp(
     'could also', 'may also', 'maybe later', 'wishlist',
   ].map((s) => `\\b${s}\\b`).join('|'), 'iu');
 
+// Devanagari Hindi. \b only knows ASCII letters, so these use lookarounds and sit outside the \b lists below.
+const HI_NO = '(?:नहीं|नही)(?![\\p{L}\\p{M}])';
+const HI_NOT_DECIDED = `(?<![\\p{L}\\p{M}])(?:पता|सोचा|तय|फाइनल|तय किया)\\s+${HI_NO}`;
 export const HEDGE_RE = new RegExp(
   [
     'not sure', 'don\'?t think', 'i think', 'i guess', 'maybe', 'perhaps', 'probably', 'might', 'shayad',
     'pata (?:nahi|nhi|nahin)', 'ho sake toh?', 'dekhte hain', 'sochenge', 'don\'?t know', 'not (?:really|fully|100%) sure', 'if possible', 'if it\'?s possible', 'if feasible', 'agar possible', 'not certain',
     'unsure', 'i doubt', 'not decided', 'yet to decide', 'tbd',
     '(?:socha|decide|fix|final|tay|dekha)(?: kiya)? (?:nahi|nhi|nahin)(?: hai)?',
-  ].map((s) => `\\b${s}\\b`).join('|'), 'iu');
+  ].map((s) => `\\b${s}\\b`).join('|') + `|(?<![\\p{L}\\p{M}])शायद(?![\\p{L}\\p{M}])|${HI_NOT_DECIDED}`, 'iu');
 
 // Negation before the quoted words. Limits ("no more than 5 pages") are NOT exclusions.
 export const NEG_PRE_RE = new RegExp(
@@ -71,7 +74,7 @@ export const NEG_PRE_RE = new RegExp(
     'do(?:n\'?t| not) (?:add|include|build|make|put)', 'avoid', 'leave out', 'bina',
     'never', 'without', 'skip', 'exclude', 'excluding', 'except', 'no longer', 'not\\s+(?:a|an|the)\\b',
     'won\'?t need', 'we\\s?n\'?t need', 'no\\b(?!\\s*,|\\s+(?:more|less|later|earlier|sooner)\\s+than)', 'not\\b',
-  ].map((s) => `(?:\\b${s})`).join('|'), 'iu');
+  ].map((s) => `(?:\\b${s})`).join('|') + '|(?<![\\p{L}\\p{M}])बिना(?![\\p{L}\\p{M}])', 'iu');
 
 // Hindi-English word order: "online payment nahi chahiye", "blog section nahi chahiye", "chat mat banao".
 // Up to two nouns may sit in between, but never another verb: "payment chahiye blog nahi" keeps payment.
@@ -79,8 +82,9 @@ const GAP = '(?:(?!(?:chahiye|hai|hain|ho|hona|karna|and|aur|or|ya|but|par|lekin
 const MAT = 'mat\\s+(?:do|dena|\\p{L}+(?:ao|na|iye|iyega|o))\\b'; // needs a verb, so "yoga mat" is safe
 export const NEG_POST_RE = new RegExp(
   `^\\s*${GAP}(?:(?:nahi|nhi|nahin)\\b|${MAT})|^\\s*ke\\s+bina\\b(?!\\s+(?:nahi|nhi|nahin))` +
-  `|^\\W*(?:\\p{L}+\\s+)?(?:(?:is|are|will be)\\s+)?(?:not|isn'?t|aren'?t)\\s+(?:really\\s+)?(?:needed|required|necessary)\\b`, 'iu');
-export const NEG_INSIDE_RE = new RegExp(`\\b(?:nahi|nhi|nahin)\\b|\\b${MAT}`, 'iu');
+  `|^\\W*(?:\\p{L}+\\s+)?(?:(?:is|are|will be)\\s+)?(?:not|isn'?t|aren'?t)\\s+(?:really\\s+)?(?:needed|required|necessary)\\b` +
+  `|^\\s*(?:[\\p{L}\\p{M}]+\\s+){0,2}${HI_NO}`, 'iu');
+export const NEG_INSIDE_RE = new RegExp(`\\b(?:nahi|nhi|nahin)\\b|\\b${MAT}|(?<![\\p{L}\\p{M}])${HI_NO}`, 'iu');
 
 // Words that look like a negation but do not exclude anything. Blanked out before the negation check.
 export const NEG_IGNORE_RE = new RegExp(
@@ -93,9 +97,11 @@ export const NEG_IGNORE_RE = new RegExp(
     // what the client has today, not what they refuse: "we have no website yet"
     "(?:(?:we|i)(?: \\w+)? have|there(?:'s| is| are)) no(?! (?:need|requirement))", '(?:we|i) never had',
     'pata (?:nahi|nhi|nahin)', 'kyu?n? (?:nahi|nhi|nahin)', '(?:nahi|nhi|nahin) toh?',
+    // a self-correction, not a refusal: "no wait, 10 Jan", "wait no, make it 5", "no no, 20k"
+    'no,?\\s+(?:wait|actually|sorry|make|let\'?s|change|i meant)', 'wait,?\\s+no', 'no,?\\s+no(?!\\s+(?:need|more|longer))', 'nahi,?\\s+nahi',
     // "not decided yet" is not "not needed": "abhi socha nahi", "deadline fix nahi hai", "decide nahi kiya"
     '(?:socha|decide|fix|final|tay|dekha)(?: kiya)? (?:nahi|nhi|nahin)(?: hai)?',
-  ].map((x) => `\\b${x}\\b`).join('|'), 'giu');
+  ].map((x) => `\\b${x}\\b`).join('|') + `|${HI_NOT_DECIDED}`, 'giu');
 
 // A negation (or a past price) stops here and does not reach the words that follow.
 export const NEG_STOP_RE = new RegExp(
@@ -116,7 +122,7 @@ export const LIMIT_RE = new RegExp(
   "|(?:do not|don'?t|cannot|can'?t|won'?t)\\s+(?:\\w+\\s+){1,4}?more than|not (?:above|over)|nothing (?:above|over)|under|below|at least|minimum|min|within)" +
   `(?:\\s+(?:budget|price|pages|of|is|hai|about)){0,3}\\s*${AMT}`, 'iu');
 // the same after the amount: "5 pages max", "30k se zyada nahi"
-export const LIMIT_POST_RE = /(?:\bmax(?:imum)?|\btops|\bat most|\bor less|\bse (?:zyada|jyada|upar|kam) (?:nahi|nhi|nahin|mat))\b/iu;
+export const LIMIT_POST_RE = /(?:\bmax(?:imum)?|\btops|\bat most|\bor less|\b(?:not|no) more(?! than)|\bnot (?:above|over|beyond)|\bse (?:zyada|jyada|upar|kam) (?:nahi|nhi|nahin|mat))\b/iu;
 
 // Reference to a price/date that belongs to the past or to someone else.
 export const PAST_RE = new RegExp(
@@ -147,4 +153,4 @@ export const RELATIVE_DATE_RE = new RegExp(
   ].map((s) => `\\b${s}\\b`).join('|'), 'iu');
 
 // "about 6 pages", "around 50k": an approximate number is not a settled one.
-export const APPROX_RE = /(?:\babout|\baround|\bapprox(?:imately|\.)?|\broughly|\bnearly|\balmost|\bclose to|\bsomewhere (?:around|near)|\bor so\b|\bke aas[- ]paas\b|\bke kareeb\b|\blagbhag\b|~)/iu;
+export const APPROX_RE = /(?:\babout(?=\s+(?:[\d₹$]|(?:an?|one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|fifty|ek|do|teen|char|paanch|das|dedh)\b))|\baround|\bapprox(?:imately|\.)?|\broughly|\bnearly|\balmost|\bclose to|\bsomewhere (?:around|near)|\bor so\b|\bke aas[- ]paas\b|\bke kareeb\b|\blagbhag\b|~)/iu;
