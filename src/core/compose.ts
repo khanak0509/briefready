@@ -282,7 +282,9 @@ export function briefMarkdown(r: AnalysisResult, lines: BriefLine[], checklist: 
 // WhatsApp text has no Markdown on purpose (it would show as stray * and #; pinned by tests/bakery.test.ts, 'produces
 // copy-ready text with no markdown for WhatsApp'). It holds at most `cap` questions: a message with 11 questions
 // does not get answered, and the UI says "the message holds the 8 most important" (tester 1 counted 11 against 8).
-export function questionsText(qs: Question[], style: 'whatsapp' | 'email', cap = 8): string {
+/** How many questions a copied message holds. The UI and the printout use the same number, so what you see is what you send. */
+export const MESSAGE_QUESTION_CAP = 8;
+export function questionsText(qs: Question[], style: 'whatsapp' | 'email', cap = MESSAGE_QUESTION_CAP): string {
   const list = qs.slice(0, cap);
   const body = list.map((x, i) => {
     const opts = x.options.length ? `\n   ${x.options.map((o, k) => `${String.fromCharCode(97 + k)}) ${o}`).join('   ')}` : '';

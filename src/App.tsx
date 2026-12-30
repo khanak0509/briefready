@@ -11,7 +11,7 @@ import { API_MESSAGES, ApiError, fetchProposal } from './api';
 import { copyText, download } from './clipboard';
 import { PrintView } from './ui/PrintView';
 import {
-  briefMarkdown, buildBrief, buildChecklist, buildQuestions, questionsText, readiness, TBC, type BriefLine,
+  briefMarkdown, buildBrief, buildChecklist, buildQuestions, MESSAGE_QUESTION_CAP, questionsText, readiness, TBC, type BriefLine,
 } from './core/compose';
 import { decisionById } from './core/checklist';
 import { maskNoise } from './core/rules';
@@ -521,7 +521,7 @@ export default function App() {
                       <Button icon={<ClipboardCopy size={14} />} onClick={() => void copy('Brief', md)}>Brief</Button>
                     </div>
                     <Button variant="ghost" className="w-full" icon={<Download size={14} />} onClick={() => download('project-brief.md', md)}>Download .md</Button>
-                    <p className="text-[12px] text-ink-4">{chosen.length} question{chosen.length === 1 ? '' : 's'} selected{chosen.length > 8 ? `; the message holds the 8 most important` : ''}. Nothing is sent automatically.</p>
+                    <p className="text-[12px] text-ink-4">{chosen.length} question{chosen.length === 1 ? '' : 's'} selected{chosen.length > MESSAGE_QUESTION_CAP ? `; the message holds the ${MESSAGE_QUESTION_CAP} most important` : ''}. Nothing is sent automatically.</p>
                   </Card>
                     </>
                   )}
@@ -585,7 +585,7 @@ export default function App() {
                           <Questions qs={openQuestions} selected={picked} onToggle={(id, v) => setPicked((p) => ({ ...p, [id]: v }))} />
                           {openQuestions.length > 0 && (
                             <div className="border-t border-line bg-surface p-4">
-                              <div className="text-[12px] font-medium uppercase tracking-[0.04em] text-ink-3 mb-2">Message preview · {Math.min(chosen.length, 8)} of {chosen.length} selected questions</div>
+                              <div className="text-[12px] font-medium uppercase tracking-[0.04em] text-ink-3 mb-2">Message preview · {Math.min(chosen.length, MESSAGE_QUESTION_CAP)} of {chosen.length} selected questions</div>
                               <pre tabIndex={0} aria-label="Message preview" className="msg whitespace-pre-wrap font-sans text-[14px] leading-[21px] rounded-xl rounded-tl-sm border border-green-line bg-green-bg px-4 py-3 max-w-[560px] max-h-[320px] overflow-auto">{wa}</pre>
                               <div className="mt-3 flex gap-2 flex-wrap">
                                 <Button variant="primary" icon={<MessageSquareText size={14} />} onClick={() => void copy('WhatsApp message', wa)}>Copy for WhatsApp</Button>
@@ -620,7 +620,7 @@ export default function App() {
       {/* Always mounted when there is a result (hidden by index.css until printing) so window.print() finds it at once.
           See PrintView.tsx for why it is a separate document. */}
       {!nothing && !loading && !fresh && !empty && (
-        <PrintView title={title} typeLabel={TYPE_LABEL[result.projectType]} lines={finalLines} checklist={checklistOut} questions={chosen}
+        <PrintView title={title} typeLabel={TYPE_LABEL[result.projectType]} lines={finalLines} checklist={checklistOut} questions={chosen.slice(0, MESSAGE_QUESTION_CAP)}
           source={result.source} edited={Object.keys(edits).length > 0} />
       )}
       <Toaster position="bottom-right" toastOptions={{ className: '!rounded-xl !border-line !shadow-[var(--shadow-pop)] !text-[13.5px]' }} />
