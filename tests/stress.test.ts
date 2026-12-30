@@ -410,3 +410,19 @@ describe('UX test findings: answers that fit the question', () => {
     expect(q.options.length).toBeGreaterThan(0);
   });
 });
+
+describe('review finding: a settled colour does not settle the look and feel', () => {
+  it('"Colors same rakhna" is Confirmed but "modern" is not, so the decision stays Unclear', () => {
+    const text = 'Hamare restaurant ka logo redesign karna hai. Purana logo bhej dunga reference ke liye. Colors same rakhna, bas modern bana do. Kitne revisions milenge?';
+    const r = analyze(text, proposal('other', [
+      item('i1', 'style', 'confirmed', 'design_style', ['Colors same rakhna']),
+      item('i2', 'style', 'unclear', 'design_style', ['bas modern bana do']),
+    ]));
+    expect(status(r, 'design_style').status).toBe('unclear');
+  });
+  it('a look-and-feel decision with only settled points is still Confirmed', () => {
+    const text = 'We need a website for our bank. Use our brand colours: navy blue and white, with the Roboto font. Budget 50,000 rupees.';
+    const r = analyze(text, proposal('website', [item('i1', 'style', 'confirmed', 'design_style', ['Use our brand colours: navy blue and white, with the Roboto font'])]));
+    expect(status(r, 'design_style').status).toBe('confirmed');
+  });
+});

@@ -345,6 +345,13 @@ export function settle(source: string, type: ProjectType, points: Point[], block
     // reads the reason text written by markConflicts above: change one and the other must change with it
     const conflict = mine.some((p) => p.reasons.some((r) => r.startsWith('conflicts with')));
 
+    // Look and feel is only settled when nothing about it is still open. A fixed colour ("Colors same rakhna", "but in pink")
+    // does not settle "modern" or "like this one": Confirmed next to an Unclear point on this decision would show a green
+    // badge over a style nobody has described. Found by the held-out run (ho-hing-04, ho-inj-03), pinned in tests/stress.test.ts.
+    if (d.id === 'design_style' && confirmed.length && mine.some((p) => p.status !== 'confirmed')) {
+      out.push({ id: d.id, status: 'unclear', pointIds: mine.map((p) => p.id), conflict });
+      continue;
+    }
     if (confirmed.length && (hasExcluded || satisfies(d.requires, joined)))
       { out.push({ id: d.id, status: 'confirmed', pointIds: confirmed.map((p) => p.id) }); continue; }
     if (mine.length) { out.push({ id: d.id, status: 'unclear', pointIds: mine.map((p) => p.id), conflict }); continue; }
