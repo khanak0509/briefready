@@ -98,3 +98,22 @@ Lower than dev (~97–99%), as expected: the prompt was tuned on dev. Where the 
 
 Most heldout errors are in the verifier's context checks, not in the model's quotes. Source traceability
 stayed at 100%: every Confirmed point shown to the user is a real slice of the client's text.
+
+## Checker fixes after the heldout run (30 Dec 2026, Khanak)
+The four verifier bugs recorded above were fixed in `src/core/` (their `it.fails` tests are plain tests now):
+short messages keep a one-clause deliverable, Hinglish "socha nahi / fix nahi hai" means not decided yet,
+the negation stops at ", obviously include one", and "₹30,000 se zyada nahi" is a limit. Not fixed on purpose:
+self-corrections ("3 page… wait no, make it 5") stay Unclear (Round 3).
+
+The saved model replies were then scored again, **without calling the model**: `npx tsx scripts/eval.ts --cached`.
+
+| set | status acc. before → after | wrong "Confirmed" before → after | traceability |
+|---|---|---|---|
+| dev (15) | 96.2 → 97.4 | 0 → 0 | 100% |
+| heldout (25) | 93.8 → 94.6 | 4 → 3 | 100% |
+
+**The heldout row is no longer a clean test of the checker**, because the fixes were made after reading its errors.
+The 93.8% from the single live run above stays the honest heldout number.
+Messy real requests tried by hand afterwards (Devanagari Hindi, ALL CAPS with emoji, a rambling voice note, an email
+with signature, a self-correcting logo brief) found five more checker problems; they are fixed and covered by
+`tests/stress.test.ts`.
