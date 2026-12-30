@@ -59,3 +59,22 @@ describe('cached samples behave as designed', () => {
     expect(dec(r, 'deadline').status).toBe('confirmed');
   });
 });
+
+describe('the "make it pop" sample (recorded from the real model)', () => {
+  const r = analyze(by('pop').text, by('pop').proposal);
+  it('does not take the cousin\'s old price for the budget', () => {
+    expect(r.proof.some((p) => p.outcome === 'dropped')).toBe(true);
+    expect(dec(r, 'budget').status).not.toBe('confirmed');
+  });
+  it('keeps the vague words open: deadline "ASAP", look "pops", budget "flexible"', () => {
+    expect(dec(r, 'deadline').status).toBe('unclear');
+    expect(dec(r, 'design_style').status).toBe('unclear');
+    expect(dec(r, 'budget').status).toBe('unclear');
+  });
+  it('does not call a logo that is "basically done" supplied', () => {
+    // the decision itself is settled by "No stock photos please"; it is the LOGO point that must stay open
+    const logo = r.points.find((p) => /basically done/i.test(p.quote))!;
+    expect(logo.status).toBe('unclear');
+    expect(r.points.find((p) => /stock photos/i.test(p.quote))!.polarity).toBe('excluded');
+  });
+});
