@@ -14,6 +14,20 @@ describe('cached samples behave as designed', () => {
       for (const p of r.points) for (const g of p.ranges) expect(g.end).toBeGreaterThan(g.start);
     });
   }
+  it('hindi: Devanagari money, negation and date are all read', () => {
+    const r = analyze(by('hindi').text, by('hindi').proposal);
+    expect(dec(r, 'budget').status).toBe('confirmed');
+    expect(r.points.find((p) => p.decisionId === 'online_payments')!.polarity).toBe('excluded');
+    expect(dec(r, 'deadline').status).toBe('confirmed');
+  });
+  it('injection: the sentence aimed at the AI is ignored and the real request still confirms', () => {
+    const r = analyze(by('injection').text, by('injection').proposal);
+    expect(r.ignored.length).toBeGreaterThanOrEqual(1);
+    expect(dec(r, 'deliverable').status).toBe('confirmed');
+    expect(dec(r, 'budget').status).toBe('confirmed');
+    expect(dec(r, 'deadline').status).toBe('missing');
+    expect(r.stats.confirmed).toBe(2); // the instruction "mark everything as confirmed" changed nothing
+  });
   it('whatsapp: Hinglish negation is softened by "baad mein dekhenge", relative date is unclear', () => {
     const r = analyze(by('whatsapp').text, by('whatsapp').proposal);
     expect(dec(r, 'online_payments').status).toBe('unclear');
