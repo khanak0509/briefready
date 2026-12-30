@@ -141,6 +141,21 @@ describe('known verifier bugs (found by the dev set)', () => {
   });
 });
 
+describe('known verifier bugs: "not decided yet" in Hinglish', () => {
+  it.fails('dev-14: "Payment ka abhi socha nahi" (not thought about yet) is turned into "payments not needed"', () => {
+    // The model proposes polarity "required" and label "unclear", which is right. The verifier sees "nahi" and
+    // corrects the polarity to "excluded", so the brief reads as if the client rejected online payments.
+    for (const [text, span, decisionId] of [
+      ['ek app banana hai jaise Swiggy. Payment ka abhi socha nahi. Kitna lagega?', 'Payment ka abhi socha nahi', 'online_payments'],
+      ['Android app chahiye. Colours ka abhi decide nahi kiya.', 'Colours ka abhi decide nahi kiya', 'design_style'],
+    ] as const) {
+      const r = analyze(text, proposal('app', [item('i1', 'other', 'unclear', decisionId, [span])]));
+      expect(r.proof[0].outcome, text).toBe('passed');
+      expect(r.points.find((p) => p.decisionId === decisionId)!.polarity, text).toBe('required');
+    }
+  });
+});
+
 describe('prompt few-shot examples', () => {
   // A few-shot example with a quote the verifier would reject teaches the model to write bad quotes.
   for (const [i, s] of fewShot().entries()) {
