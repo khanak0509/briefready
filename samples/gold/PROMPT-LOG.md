@@ -73,5 +73,28 @@ Recorded as `it.fails` tests in `tests/gold.test.ts`, since `verify.ts` belongs 
 2. **Hinglish "not decided yet" is read as "not needed" (dev-14).** "Payment ka abhi socha nahi" is
    proposed correctly (required, unclear) and then the verifier "corrects" it to excluded because of "nahi".
 
-## Heldout
-Run once, with the final prompt (E), after all of the above: see `metrics-heldout.json` and the section below.
+## Heldout (run once, final prompt E, 30 Dec 2026)
+`npx tsx scripts/eval.ts --live samples/gold/heldout.json`, 25 requests, 130 labelled decisions. Not re-run,
+and nothing in the prompt or the labels was changed after seeing it. **The heldout labels have not yet been
+reviewed by two people** (see `README.md`), so these numbers are provisional.
+
+| status acc. | conf. precision | conf. recall | missing recall | macro-F1 | unsupported | polarity err. | traceability | tokens in | median / p95 ms |
+|---|---|---|---|---|---|---|---|---|---|
+| 93.8 | 94.0 | 91.8 | 100.0 | 92.2 | 4 | 3 | 100.0 (93/93) | 2132 | 2106 / 2811 |
+
+Lower than dev (~97–99%), as expected: the prompt was tuned on dev. Where the 8 wrong requests come from:
+
+| request | what went wrong | cause |
+|---|---|---|
+| ho-hing-02 | "Deadline abhi fix nahi hai" shown as "not needed" | verifier: known bug 2 |
+| ho-neg-04 | "It's not that I don't want a contact form, obviously include one" shown as "not needed" | verifier: the negation crosses ", obviously" (new `it.fails` test) |
+| ho-neg-05 | "Budget ₹25,000 se zyada nahi" Unclear | verifier: "zyada" in a limit is read as a vague word (new `it.fails` test) |
+| ho-neg-03 | "3 page… wait no, make it 5 pages" Unclear | verifier: a self-correction is treated as a conflict |
+| ho-neg-03 | "Budget ₹10,000" Confirmed although "we can spend ₹15,000 if needed" follows | verifier: conflicts are only checked between Confirmed points |
+| ho-hing-04, ho-inj-03 | one Confirmed and one Unclear point on design_style: decision Confirmed | verifier: one Confirmed point outweighs an Unclear one. Debatable: the colour is settled, the style is not |
+| ho-neg-02 | model proposed "not more" as a separate budget item, verifier made it an "excluded budget" | model, then verifier |
+| ho-clear-02 | "book classes" folded into the deliverable; the date put under store_publishing, so deadline Unclear | model |
+| ho-vague-01 | model quoted "need a site like amazon" for the deliverable, so the vague "like" moved it to Unclear | model span choice |
+
+Most heldout errors are in the verifier's context checks, not in the model's quotes. Source traceability
+stayed at 100%: every Confirmed point shown to the user is a real slice of the client's text.
