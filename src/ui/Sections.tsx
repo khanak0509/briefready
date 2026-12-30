@@ -122,17 +122,20 @@ export function Brief({ lines, edits, onEdit, onTrace, activeId }: {
   lines: BriefLine[]; edits: Record<string, string>; onEdit: (id: string, v: string | null) => void;
   onTrace: (l: BriefLine) => void; activeId: string | null;
 }) {
-  const isDone = (l: BriefLine) => l.status === 'confirmed' || (edits[l.decisionId] !== undefined && edits[l.decisionId].trim() !== '' && edits[l.decisionId] !== TBC);
+  // Grouped by what the request said, never by what is typed: a row that jumps to another group while you type
+  // is rebuilt by React and the cursor is lost after the first letter.
+  const filled = (l: BriefLine) => edits[l.decisionId] !== undefined && edits[l.decisionId].trim() !== '' && edits[l.decisionId] !== TBC;
+  const open = lines.filter((l) => l.status !== 'confirmed');
   const groups = [
-    { title: 'From the request', lines: lines.filter(isDone) },
-    { title: 'To be confirmed with the client', lines: lines.filter((l) => !isDone(l)) },
+    { title: 'From the request', count: lines.length - open.length, lines: lines.filter((l) => l.status === 'confirmed') },
+    { title: 'To be confirmed with the client', count: open.filter((l) => !filled(l)).length, lines: open },
   ].filter((g) => g.lines.length);
   return (
     <div role="list">
       {groups.map((g) => (
         <div key={g.title}>
           <div className="flex items-center gap-2 px-4 h-8 bg-surface border-y border-line-subtle first:border-t-0 text-[12px] font-medium uppercase tracking-[0.04em] text-ink-3">
-            {g.title} <span className="normal-case tracking-normal text-ink-4 tabular-nums">{g.lines.length}</span>
+            {g.title} <span className="normal-case tracking-normal text-ink-4 tabular-nums">{g.count}{g.count !== g.lines.length && ` of ${g.lines.length} still open`}</span>
           </div>
           <div className="divide-y divide-line-subtle">
             {g.lines.map((l) => {
@@ -145,6 +148,7 @@ export function Brief({ lines, edits, onEdit, onTrace, activeId }: {
                   <button onClick={() => onTrace(l)} title={l.status === 'missing' ? 'Not in the request' : 'Show where this came from'} className="trace text-left text-[13.5px] font-medium text-ink-2 hover:text-ink underline decoration-dotted decoration-ink-4 underline-offset-4">{l.label}</button>
                   <div className="min-w-0">
                     <AutoText aria-label={l.label} value={value} onChange={(e) => onEdit(l.decisionId, e.target.value)}
+                      onFocus={(e) => { if (tbc) e.currentTarget.select(); }}
                       className={cn(tbc && 'italic text-yellow bg-yellow-bg/40 border-yellow-line/60')} />
                     {!edited && l.status === 'unclear' && l.quote && (
                       <p className="mt-1 text-[12px] text-yellow">unclear: <q>{l.quote.length > 90 ? l.quote.slice(0, 89) + '…' : l.quote}</q></p>
