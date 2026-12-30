@@ -136,6 +136,8 @@ export const NEG_IGNORE_RE = new RegExp(
     'pata (?:nahi|nhi|nahin)', 'kyu?n? (?:nahi|nhi|nahin)', '(?:nahi|nhi|nahin) toh?',
     // a self-correction, not a refusal: "no wait, 10 Jan", "wait no, make it 5", "no no, 20k"
     'no,?\\s+(?:wait|actually|sorry|make|let\'?s|change|i meant)', 'wait,?\\s+no', 'no,?\\s+no(?!\\s+(?:need|more|longer))', 'nahi,?\\s+nahi',
+    // a double negative says it IS needed: "we don't not need a contact page"
+    "(?:do\\s?n'?t|do not|does\\s?n'?t|does not|won'?t|will not|can'?t|cannot)\\s+not\\s+(?:need|want|require|have)",
     // "nahi hai" says something is not there ("photos humare paas nahi hai", "budget zyada nahi hai"), it does not refuse it.
     // Refusals are "nahi chahiye", "nahi lena", "mat karo", "bina".
     '(?:nahi|nhi|nahin)\\s+(?:hai|hain|tha|the|hoga|hogi)',
