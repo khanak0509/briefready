@@ -123,7 +123,7 @@ describe('eval scoring', () => {
 // Verifier bugs found with the gold sets. verify.ts is not part of this module, so they are recorded here
 // as known failures (it.fails passes while the bug exists and turns red once it is fixed: then flip it to it()).
 describe('known verifier bugs (found by the dev set)', () => {
-  it.fails('dev-10: a normal one-clause quote in a short message is rejected as "too broad"', () => {
+  it('dev-10: a normal one-clause quote in a short message is rejected as "too broad"', () => {
     // After the injection sentence is masked only two short sentences are left, so the deliverable clause covers
     // 77% of the text and trips the 70% "quote covers most of the request" rule. The same happens without any
     // injection: "I need a landing page for my coaching class. Budget 8k." loses its deliverable.
@@ -142,7 +142,7 @@ describe('known verifier bugs (found by the dev set)', () => {
 });
 
 describe('known verifier bugs: "not decided yet" in Hinglish', () => {
-  it.fails('dev-14: "Payment ka abhi socha nahi" (not thought about yet) is turned into "payments not needed"', () => {
+  it('dev-14: "Payment ka abhi socha nahi" (not thought about yet) is turned into "payments not needed"', () => {
     // The model proposes polarity "required" and label "unclear", which is right. The verifier sees "nahi" and
     // corrects the polarity to "excluded", so the brief reads as if the client rejected online payments.
     for (const [text, span, decisionId] of [
@@ -157,14 +157,14 @@ describe('known verifier bugs: "not decided yet" in Hinglish', () => {
 });
 
 describe('known verifier bugs found by the heldout run (reworded, not the heldout texts)', () => {
-  it.fails('the negation in "I don\'t want a form" reaches past ", obviously" into "include one"', () => {
+  it('the negation in "I don\'t want a form" reaches past ", obviously" into "include one"', () => {
     // with ", please include one" the negation correctly stops at the comma; with ", obviously include one" it does not
     const text = "Need a site for my yoga studio. It's not that I don't want a booking form, obviously include one.";
     const r = analyze(text, proposal('website', [item('i1', 'feature', 'confirmed', 'features', ['include one'])]));
     expect(r.proof[0].outcome).toBe('passed');
     expect(r.points.find((p) => p.decisionId === 'features')!.polarity).toBe('required');
   });
-  it.fails('a Hinglish limit "₹30,000 se zyada nahi" is flagged as vague because of "zyada"', () => {
+  it('a Hinglish limit "₹30,000 se zyada nahi" is flagged as vague because of "zyada"', () => {
     const text = 'Ek website chahiye. Budget ₹30,000 se zyada nahi.';
     const r = analyze(text, proposal('website', [
       item('i1', 'budget', 'confirmed', 'budget', ['Budget ₹30,000 se zyada nahi'], { value: ['money', '₹30,000'] }),
