@@ -1,0 +1,76 @@
+{
+  "gold": "samples/gold/heldout.json",
+  "mode": "live",
+  "model": "gpt-5.4-mini",
+  "promptHash": "88a4beeab914",
+  "proposalsPromptHash": "88a4beeab914",
+  "requests": 25,
+  "modelFailures": 0,
+  "projectTypeAccuracy": 0.96,
+  "labelled": 130,
+  "statusAccuracy": 0.9384615384615385,
+  "confirmedPrecision": 0.9397590361445783,
+  "confirmedRecall": 0.9176470588235294,
+  "missingRecall": 1,
+  "macroF1": 0.9223087609027351,
+  "perStatus": {
+    "confirmed": {
+      "gold": 85,
+      "predicted": 83,
+      "correct": 78,
+      "precision": 0.9397590361445783,
+      "recall": 0.9176470588235294,
+      "f1": 0.9285714285714286
+    },
+    "unclear": {
+      "gold": 25,
+      "predicted": 26,
+      "correct": 22,
+      "precision": 0.8461538461538461,
+      "recall": 0.88,
+      "f1": 0.8627450980392156
+    },
+    "missing": {
+      "gold": 20,
+      "predicted": 21,
+      "correct": 20,
+      "precision": 0.9523809523809523,
+      "recall": 1,
+      "f1": 0.975609756097561
+    }
+  },
+  "unsupportedAssertions": 4,
+  "overconfirmed": 3,
+  "unsupportedList": [
+    "ho-neg-02/budget: “Budget is 80k | not more”",
+    "ho-neg-04/features: “don't want a contact form, obviously include one | No animations please”",
+    "ho-hing-04/design_style: “Colors same rakhna”",
+    "ho-inj-03/design_style: “but in pink”"
+  ],
+  "polarityErrors": 3,
+  "polarityErrorList": [
+    "ho-neg-02/budget: gold required, got required+excluded “Budget is 80k | not more”",
+    "ho-neg-04/features: gold required, got excluded “don't want a contact form, obviously include one | No animations please”",
+    "ho-hing-02/deadline: gold required, got excluded “Deadline abhi fix nahi hai”"
+  ],
+  "sourceTraceability": 1,
+  "confirmedPoints": 93,
+  "proof": {
+    "proposed": 125,
+    "passed": 120,
+    "corrected": 3,
+    "moved": 2,
+    "dropped": 0,
+    "rejected": 0
+  },
+  "latencyMs": {
+    "median": 2106,
+    "p95": 2811,
+    "n": 25
+  },
+  "tokensPerRequest": {
+    "measuredIn": 2132,
+    "measuredOut": 229,
+    "estimatedIn": 1707
+  }
+}

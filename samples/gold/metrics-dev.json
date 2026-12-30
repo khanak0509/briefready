@@ -1,0 +1,69 @@
+{
+  "gold": "samples/gold/dev.json",
+  "mode": "cached",
+  "model": "gpt-5.4-mini",
+  "promptHash": "88a4beeab914",
+  "proposalsPromptHash": "88a4beeab914",
+  "requests": 15,
+  "modelFailures": 0,
+  "projectTypeAccuracy": 0.9333333333333333,
+  "labelled": 78,
+  "statusAccuracy": 0.9615384615384616,
+  "confirmedPrecision": 1,
+  "confirmedRecall": 0.9574468085106383,
+  "missingRecall": 1,
+  "macroF1": 0.9529875413170608,
+  "perStatus": {
+    "confirmed": {
+      "gold": 47,
+      "predicted": 45,
+      "correct": 45,
+      "precision": 1,
+      "recall": 0.9574468085106383,
+      "f1": 0.9782608695652174
+    },
+    "unclear": {
+      "gold": 10,
+      "predicted": 9,
+      "correct": 9,
+      "precision": 1,
+      "recall": 0.9,
+      "f1": 0.9473684210526316
+    },
+    "missing": {
+      "gold": 21,
+      "predicted": 24,
+      "correct": 21,
+      "precision": 0.875,
+      "recall": 1,
+      "f1": 0.9333333333333333
+    }
+  },
+  "unsupportedAssertions": 0,
+  "overconfirmed": 0,
+  "unsupportedList": [],
+  "polarityErrors": 1,
+  "polarityErrorList": [
+    "dev-14/online_payments: gold required, got excluded “Payment ka abhi socha nahi”"
+  ],
+  "sourceTraceability": 1,
+  "confirmedPoints": 56,
+  "proof": {
+    "proposed": 70,
+    "passed": 68,
+    "corrected": 1,
+    "moved": 0,
+    "dropped": 0,
+    "rejected": 1
+  },
+  "latencyMs": {
+    "median": 2000,
+    "p95": 4052,
+    "n": 15
+  },
+  "tokensPerRequest": {
+    "measuredIn": 2134,
+    "measuredOut": 217,
+    "estimatedIn": 1706
+  }
+}
