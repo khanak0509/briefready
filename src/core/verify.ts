@@ -100,6 +100,8 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
   let outcome: ProofEntry['outcome'] = 'passed';
   let outcomeReason = 'the quote was found and the wording is specific';
 
+  // The model may call "photos humare paas nahi hai" an exclusion. The text says the client lacks them, not that they refuse them.
+  if (ctx.lacks && !ctx.negated && polarity === 'excluded') { polarity = 'required'; outcome = 'corrected'; outcomeReason = 'the client says they do not have this yet, which is not the same as not needing it'; }
   if (ctx.negated && !ctx.limit) {
     if (ctx.hedged) { status = 'unclear'; reasons.push('the client seems unsure whether this is needed'); }
     else if (polarity === 'required') {
@@ -112,11 +114,15 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
   }
 
   if (ctx.hedged && status === 'confirmed' && !ctx.negated) { status = 'unclear'; reasons.push('hedged wording'); }
+  // "we do not have photos yet": still needed, but the point is who supplies it, so it cannot be settled by this sentence
+  if (ctx.lacks && status === 'confirmed' && polarity === 'required' && ['media_assets', 'content_text', 'hosting_domain', 'features', 'backend_data'].includes(decisionId ?? ''))
+  { status = 'unclear'; reasons.push(`the client does not have this yet (“${ctx.lacks.trim()}”), so who provides it is still open`); }
   if (ctx.soft && status === 'confirmed') { status = 'unclear'; reasons.push(`optional wording: “${ctx.soft}”`); }
 
   if (ctx.approx && hasNumeric && status === 'confirmed') { status = 'unclear'; reasons.push(`approximate number: “${ctx.approx}”`); }
 
   for (const e of ctx.vague) {
+    if (e.decisionId === null && hasNumeric) continue; // a quality word does not make a stated amount or date vague
     if (e.decisionId === null || e.decisionId === decisionId) {
       status = 'unclear';
       reasons.push(`vague wording: “${source.slice(ranges[0].start, ranges[ranges.length - 1].end).match(e.re)?.[0] ?? e.id}”`);

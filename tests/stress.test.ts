@@ -150,3 +150,35 @@ describe('a decision with a settled and an unsettled point shows both', () => {
     expect(line.note).toMatch(/not settled.*iPhone later probably/);
   });
 });
+
+describe('Hinglish "nahi hai" says something is not there, it does not refuse it', () => {
+  it('"photos humare paas nahi hai abhi" is not "not needed": photos are needed and who supplies them is open', () => {
+    const text = 'logo chahiye ekdum modern. launch next month ki 10 tarikh hai so jaldi chahiye. photos humare paas nahi hai abhi.';
+    const r = analyze(text, proposal('other', [item('i1', 'responsibility', 'confirmed', 'media_assets', ['photos humare paas nahi hai abhi'], { polarity: 'excluded' })]));
+    expect(r.points[0].polarity).toBe('required');
+    expect(status(r, 'media_assets').status).toBe('unclear');
+    expect(r.proof[0].reason).toMatch(/do not have this yet/);
+  });
+  it('English "we don\'t have any photos yet" is the same', () => {
+    const text = 'We need a website for our clinic, around five pages. We don\'t have any photos yet. Budget ₹40,000.';
+    const r = analyze(text, proposal('website', [item('i1', 'responsibility', 'confirmed', 'media_assets', ["We don't have any photos yet"])]));
+    expect(status(r, 'media_assets').status).toBe('unclear');
+    expect(r.points[0].polarity).toBe('required');
+  });
+  it('a real refusal, "photos nahi chahiye", is still a refusal', () => {
+    const text = 'Website chahiye hardware shop ke liye. Photos nahi chahiye, sirf text. Budget 15000.';
+    const r = analyze(text, proposal('website', [item('i1', 'feature', 'confirmed', 'media_assets', ['Photos nahi chahiye'])]));
+    expect(r.points[0].polarity).toBe('excluded');
+  });
+  it('"budget zyada nahi hai, 15-20k total chalega" is a budget of 15-20k, not an excluded budget and not "vague"', () => {
+    const text = 'logo chahiye ekdum modern. budget zyada nahi hai, 15-20k total chalega? launch next month ki 10 tarikh hai.';
+    const r = analyze(text, proposal('other', [item('i1', 'budget', 'confirmed', 'budget', ['budget zyada nahi hai, 15-20k total chalega'], { value: ['money', '15-20k'] })]));
+    expect(r.points[0].polarity).toBe('required');
+    expect(r.proof[0].reason).not.toMatch(/vague/);
+  });
+  it('a quality word does not make a stated amount vague', () => {
+    const text = 'Need a good logo for my cafe. Budget is a good ₹25,000 for this job. Deadline 12 Feb 2027.';
+    const r = analyze(text, proposal('other', [item('i1', 'budget', 'confirmed', 'budget', ['Budget is a good ₹25,000 for this job'], { value: ['money', '₹25,000'] })]));
+    expect(status(r, 'budget').status).toBe('confirmed');
+  });
+});

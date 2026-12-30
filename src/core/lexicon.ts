@@ -1,17 +1,34 @@
-// Static word lists. Everything the user sees about "possible readings" comes from here,
-// never from the model.
+// Static word lists in English, Hinglish and Devanagari Hindi. Everything the user sees about "possible readings" comes
+// from here, never from the model. Every list is a regex: this file knows the words, context.ts decides how far each
+// one reaches, and verify.ts decides what it means for a point.
+// Used by context.ts (negation, hedge, soft, limit, past, approx, lacks), rules.ts (the VAGUE scan) and values.ts
+// (RELATIVE_DATE_RE). Each list is pinned in tests/lexicon.test.ts and tests/context.test.ts. A new word needs a test
+// for the phrase that proves it and one for the look-alike it must NOT catch. Most guards below ("(?! ...)") exist
+// because a harmless phrase was flagged: "Good morning", "Best regards", "fast food", "a quick question", "the
+// About page".
 
 export interface VagueEntry {
   id: string;
   re: RegExp;
-  decisionId: string | null; // which decision the wording affects (null = general)
-  readings: string[];
+  decisionId: string | null; // which decision the wording affects (null = general: it counts against any point)
+  readings: string[]; // two or three things the client could mean; asking which one is the question to send
 }
 
 const v = (id: string, re: string, decisionId: string | null, readings: string[]): VagueEntry => ({
   id, re: new RegExp(re, 'iu'), decisionId, readings,
 });
 
+// Wording that sounds like a requirement but is not one. Each entry names the decision it blurs (deadline, budget,
+// page_count, design_style) or null, and 2-3 readings the freelancer can offer ("Could mean: ..."; pinned by
+// tests/lexicon.test.ts, 'every entry offers two or three distinct readings'). The readings are written once, here,
+// so no model can invent them.
+// Notes on entries that look odd:
+//  - quick/few: "a few days" is a deadline word, so `few` leaves days/weeks/months to `quick`.
+//  - proper: the loosest list. "good", "best", "nice" skip greetings and sign-offs, and "zyada/jyada" skips
+//    "se zyada nahi" and "zyada nahi hai": "₹30,000 se zyada nahi" is a limit, "budget zyada nahi hai, 15-20k total
+//    chalega" a statement of fact, and flagging the amount as vague was a real bug (tester 2, docs/USER-TESTS.md).
+//  - like: a named product ("like Zomato", "jaise") is a reference whose scope is unknown: look, features, or both?
+//  - same: "same budget as last time" points at something we were never given, so the budget stays open.
 export const VAGUE: VagueEntry[] = [
   v('modern', '\\bmodern\\b|\\bcontemporary\\b|\\bsleek\\b|\\bstylish\\b|\\btrendy\\b', 'design_style',
     ['a minimal, clean layout', 'a current off-the-shelf template', 'a fully custom visual design']),
@@ -43,11 +60,14 @@ export const VAGUE: VagueEntry[] = [
     null, ['a reference you have not shared', 'repeat an earlier project exactly']),
   v('like', '\\blike (?:zomato|swiggy|amazon|flipkart|uber|airbnb|instagram|facebook|whatsapp|netflix|google|apple|paytm|zepto|myntra|\\w+\\.(?:com|in))\\b|\\bjaise\\b',
     null, ['the same overall look', 'the same features', 'only a similar idea']),
-  v('proper', '\\bproperly\\b|\\bas needed\\b|\\bas required\\b|\\bas appropriate\\b|(?<!\\b(?:all the|at) )\\bbest\\b(?! (?:regards|wishes|of both|of luck))|\\bbetter\\b(?! late)|\\bgood\\b(?! (?:morning|afternoon|evening|night|day|luck|news|to (?:have|go|know|hear)))|\\bdecent\\b|\\breasonable\\b|\\baccha\\b(?! hoga)|\\bachha\\b(?! hoga)|(?<!\\bse )\\bjyada\\b|(?<!\\bse )\\bzyada\\b|\\bthod[ai]\\b|\\bekdum\\b|\\bkuch\\b(?! (?:nahi|nhi|nahin|bhi|pages|screens))',
+  v('proper', '\\bproperly\\b|\\bas needed\\b|\\bas required\\b|\\bas appropriate\\b|(?<!\\b(?:all the|at) )\\bbest\\b(?! (?:regards|wishes|of both|of luck))|\\bbetter\\b(?! late)|\\bgood\\b(?! (?:morning|afternoon|evening|night|day|luck|news|to (?:have|go|know|hear)))|\\bdecent\\b|\\breasonable\\b|\\baccha\\b(?! hoga)|\\bachha\\b(?! hoga)|(?<!\\bse )\\bjyada\\b(?!\\s+(?:nahi|nhi|nahin)\\b)|(?<!\\bse )\\bzyada\\b(?!\\s+(?:nahi|nhi|nahin)\\b)|\\bthod[ai]\\b|\\bekdum\\b|\\bkuch\\b(?! (?:nahi|nhi|nahin|bhi|pages|screens))',
     null, ['a quality bar that has not been defined', 'a preference you can show with an example']),
 ];
 
-// Hedging / optionality: a wish, not a requirement.
+// Hedging / optionality: a wish, not a requirement. The client is not unsure ("maybe"), they say it is optional. Both
+// end in Unclear, with different reasons shown ("optional wording" here, "hedged wording" for HEDGE_RE). "not
+// optional" is a firm requirement, hence the lookbehind (tests/lexicon.test.ts, '"not optional" is a firm
+// requirement').
 export const SOFT_RE = new RegExp(
   [
     'would be nice', 'nice to have', 'good to have', 'bonus', '(?<!not )optional', 'not (?:mandatory|compulsory|a must)', 'ideally', 'if time(?: permits)?',
@@ -58,6 +78,13 @@ export const SOFT_RE = new RegExp(
 // Devanagari Hindi. \b only knows ASCII letters, so these use lookarounds and sit outside the \b lists below.
 const HI_NO = '(?:नहीं|नही)(?![\\p{L}\\p{M}])';
 const HI_NOT_DECIDED = `(?<![\\p{L}\\p{M}])(?:पता|सोचा|तय|फाइनल|तय किया)\\s+${HI_NO}`;
+// Doubt about the thing itself: "not sure", "maybe", "ho sake toh", "abhi socha nahi". Confirmed becomes Unclear,
+// never excluded. The last Hinglish pattern ("socha/decide/fix/final nahi") means "not decided yet", and it appears a
+// second time in NEG_IGNORE_RE below so that the "nahi" is not read as a refusal. Keep the two in step. Before both
+// existed, "Payment ka abhi socha nahi" and "Deadline abhi fix nahi hai" were turned into "not needed"
+// (samples/gold/PROMPT-LOG.md, heldout ho-hing-02 and the dev-14 miss); pinned by tests/gold.test.ts, 'dev-14:
+// "Payment ka abhi socha nahi" ...' and, for Devanagari, tests/stress.test.ts, 'reads "पता नहीं" and "सोचा नहीं" as
+// not decided yet, not as a refusal'.
 export const HEDGE_RE = new RegExp(
   [
     'not sure', 'don\'?t think', 'i think', 'i guess', 'maybe', 'perhaps', 'probably', 'might', 'shayad',
@@ -67,6 +94,9 @@ export const HEDGE_RE = new RegExp(
   ].map((s) => `\\b${s}\\b`).join('|') + `|(?<![\\p{L}\\p{M}])शायद(?![\\p{L}\\p{M}])|${HI_NOT_DECIDED}`, 'iu');
 
 // Negation before the quoted words. Limits ("no more than 5 pages") are NOT exclusions.
+// The last two alternatives, bare `no` and `not`, are catch-alls. That is safe only because NEG_IGNORE_RE blanks the
+// harmless phrases first ("no problem", "not sure", "no wait"); a new look-alike goes there, not here. `no,` is not a
+// negation: "No, we need a blog" (tests/context.test.ts, 'negation: not ruled out').
 export const NEG_PRE_RE = new RegExp(
   [
     'do\\s?n\'?t(?: really)? (?:need|want|require)', 'dont need', 'do not (?:need|want|require)',
@@ -80,13 +110,20 @@ export const NEG_PRE_RE = new RegExp(
 // Up to two nouns may sit in between, but never another verb: "payment chahiye blog nahi" keeps payment.
 const GAP = '(?:(?!(?:chahiye|hai|hain|ho|hona|karna|and|aur|or|ya|but|par|lekin|bina)\\b)[\\p{L}-]+\\s+){0,2}';
 const MAT = 'mat\\s+(?:do|dena|\\p{L}+(?:ao|na|iye|iyega|o))\\b'; // needs a verb, so "yoga mat" is safe
+// After the quote: Hindi word order ("X nahi chahiye", "chat mat banao"), "X ke bina", English "X is not needed", and
+// Devanagari "X नहीं".
 export const NEG_POST_RE = new RegExp(
   `^\\s*${GAP}(?:(?:nahi|nhi|nahin)\\b|${MAT})|^\\s*ke\\s+bina\\b(?!\\s+(?:nahi|nhi|nahin))` +
   `|^\\W*(?:\\p{L}+\\s+)?(?:(?:is|are|will be)\\s+)?(?:not|isn'?t|aren'?t)\\s+(?:really\\s+)?(?:needed|required|necessary)\\b` +
   `|^\\s*(?:[\\p{L}\\p{M}]+\\s+){0,2}${HI_NO}`, 'iu');
+// The same cues when they sit inside the quote itself ("blog nahi chahiye" quoted whole).
 export const NEG_INSIDE_RE = new RegExp(`\\b(?:nahi|nhi|nahin)\\b|\\b${MAT}|(?<![\\p{L}\\p{M}])${HI_NO}`, 'iu');
 
-// Words that look like a negation but do not exclude anything. Blanked out before the negation check.
+// Words that look like a negation but do not exclude anything. Blanked out before the negation check (findNegation in
+// context.ts). Every line was added after a real message was read as a refusal. A look-alike missing from this list
+// shows a wanted feature as "not needed" next to a verified quote, which is the failure users trust least (tester 2,
+// docs/USER-TESTS.md). Pinned by tests/context.test.ts, 'negation: not ruled out' and tests/stress.test.ts ('a
+// self-correction is never read as a refusal', 'Hinglish "nahi hai" says something is not there').
 export const NEG_IGNORE_RE = new RegExp(
   [
     // double negatives mean "needed": "not without X", "can't do without X", "X ke bina nahi chalega"
@@ -99,32 +136,45 @@ export const NEG_IGNORE_RE = new RegExp(
     'pata (?:nahi|nhi|nahin)', 'kyu?n? (?:nahi|nhi|nahin)', '(?:nahi|nhi|nahin) toh?',
     // a self-correction, not a refusal: "no wait, 10 Jan", "wait no, make it 5", "no no, 20k"
     'no,?\\s+(?:wait|actually|sorry|make|let\'?s|change|i meant)', 'wait,?\\s+no', 'no,?\\s+no(?!\\s+(?:need|more|longer))', 'nahi,?\\s+nahi',
+    // "nahi hai" says something is not there ("photos humare paas nahi hai", "budget zyada nahi hai"), it does not refuse it.
+    // Refusals are "nahi chahiye", "nahi lena", "mat karo", "bina".
+    '(?:nahi|nhi|nahin)\\s+(?:hai|hain|tha|the|hoga|hogi)',
     // "not decided yet" is not "not needed": "abhi socha nahi", "deadline fix nahi hai", "decide nahi kiya"
     '(?:socha|decide|fix|final|tay|dekha)(?: kiya)? (?:nahi|nhi|nahin)(?: hai)?',
   ].map((x) => `\\b${x}\\b`).join('|') + `|${HI_NOT_DECIDED}`, 'giu');
 
-// A negation (or a past price) stops here and does not reach the words that follow.
+// A negation stops here and does not reach the words that follow ("no blog, only a contact form": the contact form
+// stays).
 export const NEG_STOP_RE = new RegExp(
   [
     '\\b(?:only|just|sirf|instead)\\b', // "no blog, only a contact form"
     ',\\s*(?:(?:please|pls|also|and|we|i)\\s+)*(?:need|want|add|include|make|build|keep)\\b', // "no blog, add a gallery"
     "\\b(?:(?:not|isn'?t|aren'?t)\\s+(?:needed|required|necessary)|nahi|nhi|nahin)\\b[^,]*,", // "blog not needed, form ..."
   ].join('|'), 'giu');
+// Same idea for past prices: ", my budget is ..." / ", I can do ..." starts the client's own statement ("Agency quoted
+// 60k, I can do 30k").
 export const PAST_STOP_RE = /,\s+(?:(?:so|and|toh?)\s+)?(?:(?:my|our|mera|hamara)\s+budget|i|we)\b/giu;
 export const SOFT_STOP_RE = /\b(?:is|are|would be)\s+(?:optional|nice|good|great|a bonus)\b[^,]*,/giu; // "blog is optional, form ..."
 // "no blog, contact form is needed": the need is stated after the words
 export const NEED_POST_RE = /^\s*(?:[\p{L}-]+\s+){0,2}?(?:(?:is|are)\s+)?(?:needed|required|a must|must|chahiye|zaroori)\b/iu;
 
 // Limits need an amount next to them: "within 2 weeks" is a limit, "within the app" is not.
+// A limit is a ceiling or floor on a number, so its "no" or "not" must not turn the item into an exclusion
+// (tests/context.test.ts, 'limits are not exclusions'). LIMIT_RE covers words before the amount, LIMIT_POST_RE
+// after it.
 const AMT = '(?:₹|\\$|(?:rs|inr|an?|one|two|three|four|five|six|seven|eight|nine|ten|twenty|ek|do|teen|char|paanch|das|dedh|dhai)\\b|\\d)';
 export const LIMIT_RE = new RegExp(
   "\\b(?:no more than|not more than|no less than|at most|up to|upto|maximum|max|(?:can ?not|can'?t|not) exceed|can'?t go (?:beyond|above|over)" +
   "|(?:do not|don'?t|cannot|can'?t|won'?t)\\s+(?:\\w+\\s+){1,4}?more than|not (?:above|over)|nothing (?:above|over)|under|below|at least|minimum|min|within)" +
   `(?:\\s+(?:budget|price|pages|of|is|hai|about)){0,3}\\s*${AMT}`, 'iu');
-// the same after the amount: "5 pages max", "30k se zyada nahi"
+// the same after the amount: "5 pages max", "30k se zyada nahi", and "50K (NOT MORE!!)", which was once shown as an
+// excluded budget (tests/stress.test.ts, '"50K (NOT MORE!!)" is a budget limit, not an excluded budget').
 export const LIMIT_POST_RE = /(?:\bmax(?:imum)?|\btops|\bat most|\bor less|\b(?:not|no) more(?! than)|\bnot (?:above|over|beyond)|\bse (?:zyada|jyada|upar|kam) (?:nahi|nhi|nahin|mat))\b/iu;
 
-// Reference to a price/date that belongs to the past or to someone else.
+// Reference to a price/date that belongs to the past or to someone else. verifyItem drops such a number instead of
+// asking about it. "last date to register" must stay a date, so "last" only counts with time, year, developer,
+// agency... (tests/edge.test.ts, '"last date to register" is a date, not the past'; tests/lexicon.test.ts, 'past or
+// other-party cues').
 export const PAST_RE = new RegExp(
   [
     'last (?:time|year|developer|dev|agency|vendor|designer|freelancer|project|website|site|quote)',
@@ -140,8 +190,12 @@ export const PAST_RE = new RegExp(
 
 // A correction cue marks a later statement that replaces an earlier one.
 // "make it" only counts before a new value ("make it 30k"); "make it modern" replaces nothing.
+// Not used by any caller yet (Ctx.correction in context.ts); it is the signal Round 3 improvement C would build on.
 export const CORRECTION_RE = /\b(?:actually|instead|rather|on second thought|scratch that|make (?:it|that) (?=₹|\$|rs|\d|(?:one|two|three|four|five|six|seven|eight|nine|ten)\b)|change (?:it |that )?to|now it'?s|update(?=\s*[:–-])|updated (?=budget|deadline|date|price|count)|correction(?=\s*[:–-])|stretch to|can go (?:up )?to|can stretch)/iu;
 
+// Dates that are only relative: they cannot be written into a brief, so verifyItem makes them Unclear ("a relative
+// date; ask for the actual date") and parseDate returns { relative: true } for them. Covers Hinglish ("kal tak",
+// "agle hafte"). Pinned by tests/edge.test.ts, 'relative dates and soft wishes never become Confirmed'.
 const COUNT = '(?:\\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|ek|do|teen|char|paanch|das)';
 const DAYNAME = '(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)';
 export const RELATIVE_DATE_RE = new RegExp(
@@ -152,5 +206,22 @@ export const RELATIVE_DATE_RE = new RegExp(
     'kal tak', 'aaj', 'parso', '(?:agle|agli|is) (?:hafte|mahine|week|month)', `${COUNT} (?:din|hafte|mahine)`,
   ].map((s) => `\\b${s}\\b`).join('|'), 'iu');
 
-// "about 6 pages", "around 50k": an approximate number is not a settled one.
+// "about 6 pages", "around 50k": an approximate number is not a settled one. `about` only counts before a number or a
+// number word, so the page name in "Home, About, Services" is safe (tests/stress.test.ts, '"About" as a page name
+// is not "about 5"').
 export const APPROX_RE = /(?:\babout(?=\s+(?:[\d₹$]|(?:an?|one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|fifty|ek|do|teen|char|paanch|das|dedh)\b))|\baround|\bapprox(?:imately|\.)?|\broughly|\bnearly|\balmost|\bclose to|\bsomewhere (?:around|near)|\bor so\b|\bke aas[- ]paas\b|\bke kareeb\b|\blagbhag\b|~)/iu;
+
+// "photos humare paas nahi hai abhi", "we don't have any photos", "no logo yet": a fact about today, not a decision.
+// The thing is still needed, and the open question is who supplies it. The user-test bug behind it: this exact
+// sentence was Confirmed as "Not needed" (docs/USER-TESTS.md, tester 2). verifyItem turns the exclusion back into a
+// requirement for every decision, but only demotes Confirmed to Unclear for media_assets, content_text,
+// hosting_domain, features and backend_data (the things somebody has to supply). Pinned by tests/stress.test.ts,
+// 'Hinglish "nahi hai" says something is not there, it does not refuse it'.
+export const LACKS_RE = new RegExp(
+  [
+    '\\bpaas\\b(?:\\s+\\p{L}+){0,3}\\s+(?:nahi|nhi|nahin)\\b',
+    "\\b(?:we|i)\\s+(?:do\\s?n'?t|do not|haven'?t|have not|don'?t yet)\\s+(?:yet\\s+)?(?:have|got)\\b",
+    '\\b(?:nahi|nhi|nahin)\\s+hai\\s+abhi\\b',
+    '\\bno\\s+(?:\\w+\\s+){0,2}yet\\b',
+    '\\bnot (?:available|ready|made|created) yet\\b',
+  ].join('|'), 'iu');
