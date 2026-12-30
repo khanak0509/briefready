@@ -1,0 +1,1055 @@
+{
+  "model": "gpt-5.4-mini",
+  "promptHash": "88a4beeab914",
+  "createdAt": "2026-12-30T13:17:34.512Z",
+  "items": {
+    "dev-01": {
+      "proposal": {
+        "schemaVersion": 1,
+        "projectType": "website",
+        "items": [
+          {
+            "id": "i1",
+            "kind": "deliverable",
+            "decisionId": "deliverable",
+            "spans": [
+              "a 5-page website"
+            ],
+            "value": null,
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i2",
+            "kind": "scope",
+            "decisionId": "page_count",
+            "spans": [
+              "5-page"
+            ],
+            "value": {
+              "type": "number",
+              "raw": "5-page"
+            },
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i3",
+            "kind": "scope",
+            "decisionId": "page_names",
+            "spans": [
+              "Home, Menu, About, Gallery and Contact"
+            ],
+            "value": {
+              "type": "list",
+              "raw": "Home, Menu, About, Gallery and Contact"
+            },
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i4",
+            "kind": "budget",
+            "decisionId": "budget",
+            "spans": [
+              "Our budget is ₹30,000"
+            ],
+            "value": {
+              "type": "money",
+              "raw": "₹30,000"
+            },
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i5",
+            "kind": "date",
+            "decisionId": "deadline",
+            "spans": [
+              "we need it live by 20 January 2027"
+            ],
+            "value": {
+              "type": "date",
+              "raw": "20 January 2027"
+            },
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i6",
+            "kind": "responsibility",
+            "decisionId": "media_assets",
+            "spans": [
+              "We will provide all photos and the logo"
+            ],
+            "value": null,
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i7",
+            "kind": "scope",
+            "decisionId": "revisions",
+            "spans": [
+              "Please include 2 rounds of revisions"
+            ],
+            "value": {
+              "type": "number",
+              "raw": "2"
+            },
+            "polarity": "required",
+            "label": "confirmed"
+          }
+        ]
+      },
+      "ms": 4052,
+      "tokens": {
+        "in": 2151,
+        "out": 346
+      }
+    },
+    "dev-02": {
+      "proposal": {
+        "schemaVersion": 1,
+        "projectType": "website",
+        "items": [
+          {
+            "id": "i1",
+            "kind": "deliverable",
+            "decisionId": "deliverable",
+            "spans": [
+              "need a website for my boutique"
+            ],
+            "value": null,
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i2",
+            "kind": "style",
+            "decisionId": "design_style",
+            "spans": [
+              "something modern"
+            ],
+            "value": null,
+            "polarity": "required",
+            "label": "unclear"
+          },
+          {
+            "id": "i3",
+            "kind": "budget",
+            "decisionId": "budget",
+            "spans": [
+              "cheap pls"
+            ],
+            "value": null,
+            "polarity": "required",
+            "label": "unclear"
+          }
+        ]
+      },
+      "ms": 2001,
+      "tokens": {
+        "in": 2094,
+        "out": 127
+      }
+    },
+    "dev-03": {
+      "proposal": {
+        "schemaVersion": 1,
+        "projectType": "app",
+        "items": [
+          {
+            "id": "i1",
+            "kind": "deliverable",
+            "decisionId": "deliverable",
+            "spans": [
+              "We want an Android app"
+            ],
+            "value": null,
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i2",
+            "kind": "scope",
+            "decisionId": "platforms",
+            "spans": [
+              "Android app"
+            ],
+            "value": null,
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i3",
+            "kind": "feature",
+            "decisionId": "features",
+            "spans": [
+              "where students can see their timetable and homework"
+            ],
+            "value": null,
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i4",
+            "kind": "feature",
+            "decisionId": "online_payments",
+            "spans": [
+              "No payments inside the app"
+            ],
+            "value": null,
+            "polarity": "excluded",
+            "label": "confirmed"
+          },
+          {
+            "id": "i5",
+            "kind": "scope",
+            "decisionId": "platforms",
+            "spans": [
+              "We don't need an iPhone version"
+            ],
+            "value": null,
+            "polarity": "excluded",
+            "label": "confirmed"
+          },
+          {
+            "id": "i6",
+            "kind": "feature",
+            "decisionId": "accounts_login",
+            "spans": [
+              "Login with phone number OTP"
+            ],
+            "value": null,
+            "polarity": "required",
+            "label": "confirmed"
+          }
+        ]
+      },
+      "ms": 1680,
+      "tokens": {
+        "in": 2118,
+        "out": 247
+      }
+    },
+    "dev-04": {
+      "proposal": {
+        "schemaVersion": 1,
+        "projectType": "other",
+        "items": [
+          {
+            "id": "i1",
+            "kind": "deliverable",
+            "decisionId": "deliverable",
+            "spans": [
+              "logo banana hai"
+            ],
+            "value": null,
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i2",
+            "kind": "other",
+            "decisionId": null,
+            "spans": [
+              "naam hai 'Shree Fashions'"
+            ],
+            "value": null,
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i3",
+            "kind": "style",
+            "decisionId": "design_style",
+            "spans": [
+              "Colour red aur gold chahiye"
+            ],
+            "value": null,
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i4",
+            "kind": "budget",
+            "decisionId": "budget",
+            "spans": [
+              "Budget 3000 rs."
+            ],
+            "value": {
+              "type": "money",
+              "raw": "3000 rs."
+            },
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i5",
+            "kind": "date",
+            "decisionId": "deadline",
+            "spans": [
+              "Kal tak mil jaaye to best"
+            ],
+            "value": null,
+            "polarity": "required",
+            "label": "unclear"
+          }
+        ]
+      },
+      "ms": 2000,
+      "tokens": {
+        "in": 2127,
+        "out": 221
+      }
+    },
+    "dev-05": {
+      "proposal": {
+        "schemaVersion": 1,
+        "projectType": "website",
+        "items": [
+          {
+            "id": "i1",
+            "kind": "deliverable",
+            "decisionId": "deliverable",
+            "spans": [
+              "website chahiye mere hardware shop ke liye"
+            ],
+            "value": null,
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i2",
+            "kind": "scope",
+            "decisionId": "page_count",
+            "spans": [
+              "3 page bas"
+            ],
+            "value": {
+              "type": "number",
+              "raw": "3"
+            },
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i3",
+            "kind": "scope",
+            "decisionId": "page_names",
+            "spans": [
+              "home, products, contact"
+            ],
+            "value": {
+              "type": "list",
+              "raw": "home, products, contact"
+            },
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i4",
+            "kind": "feature",
+            "decisionId": "online_payments",
+            "spans": [
+              "payment online nahi chahiye"
+            ],
+            "value": null,
+            "polarity": "excluded",
+            "label": "confirmed"
+          },
+          {
+            "id": "i5",
+            "kind": "feature",
+            "decisionId": "hosting_domain",
+            "spans": [
+              "domain mere paas hai already"
+            ],
+            "value": null,
+            "polarity": "required",
+            "label": "confirmed"
+          }
+        ]
+      },
+      "ms": 3697,
+      "tokens": {
+        "in": 2209,
+        "out": 230
+      }
+    },
+    "dev-06": {
+      "proposal": {
+        "schemaVersion": 1,
+        "projectType": "other",
+        "items": [
+          {
+            "id": "i1",
+            "kind": "deliverable",
+            "decisionId": "deliverable",
+            "spans": [
+              "We need a 60-second promo video"
+            ],
+            "value": null,
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i2",
+            "kind": "scope",
+            "decisionId": "format_specs",
+            "spans": [
+              "60-second"
+            ],
+            "value": {
+              "type": "duration",
+              "raw": "60-second"
+            },
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i3",
+            "kind": "scope",
+            "decisionId": "target_users",
+            "spans": [
+              "for our new protein bar launch"
+            ],
+            "value": null,
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i4",
+            "kind": "scope",
+            "decisionId": "format_specs",
+            "spans": [
+              "for Instagram Reels (9:16)"
+            ],
+            "value": {
+              "type": "list",
+              "raw": "Instagram Reels (9:16)"
+            },
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i5",
+            "kind": "budget",
+            "decisionId": "budget",
+            "spans": [
+              "Budget is ₹45,000"
+            ],
+            "value": {
+              "type": "money",
+              "raw": "₹45,000"
+            },
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i6",
+            "kind": "date",
+            "decisionId": "deadline",
+            "spans": [
+              "Final file needed by 10 March 2027"
+            ],
+            "value": {
+              "type": "date",
+              "raw": "10 March 2027"
+            },
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i7",
+            "kind": "responsibility",
+            "decisionId": "media_assets",
+            "spans": [
+              "We will share the product shots"
+            ],
+            "value": null,
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i8",
+            "kind": "responsibility",
+            "decisionId": "content_text",
+            "spans": [
+              "you handle music and editing"
+            ],
+            "value": null,
+            "polarity": "required",
+            "label": "confirmed"
+          }
+        ]
+      },
+      "ms": 2352,
+      "tokens": {
+        "in": 2205,
+        "out": 376
+      }
+    },
+    "dev-07": {
+      "proposal": {
+        "schemaVersion": 1,
+        "projectType": "other",
+        "items": [
+          {
+            "id": "i1",
+            "kind": "deliverable",
+            "decisionId": "deliverable",
+            "spans": [
+              "write some blog posts for my travel agency website"
+            ],
+            "value": null,
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i2",
+            "kind": "scope",
+            "decisionId": "format_specs",
+            "spans": [
+              "4 or 5 articles a month"
+            ],
+            "value": {
+              "type": "list",
+              "raw": "4 or 5 articles a month"
+            },
+            "polarity": "required",
+            "label": "unclear"
+          },
+          {
+            "id": "i3",
+            "kind": "style",
+            "decisionId": "design_style",
+            "spans": [
+              "Tone should be friendly"
+            ],
+            "value": null,
+            "polarity": "required",
+            "label": "unclear"
+          }
+        ]
+      },
+      "ms": 1843,
+      "tokens": {
+        "in": 2125,
+        "out": 151
+      }
+    },
+    "dev-08": {
+      "proposal": {
+        "schemaVersion": 1,
+        "projectType": "website",
+        "items": [
+          {
+            "id": "i1",
+            "kind": "deliverable",
+            "decisionId": "deliverable",
+            "spans": [
+              "Need a portfolio website for my wedding photography"
+            ],
+            "value": null,
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i2",
+            "kind": "budget",
+            "decisionId": "budget",
+            "spans": [
+              "Budget ₹15,000"
+            ],
+            "value": {
+              "type": "money",
+              "raw": "₹15,000"
+            },
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i3",
+            "kind": "scope",
+            "decisionId": "page_names",
+            "spans": [
+              "Home, Portfolio and Contact pages"
+            ],
+            "value": {
+              "type": "list",
+              "raw": "Home, Portfolio and Contact pages"
+            },
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i4",
+            "kind": "budget",
+            "decisionId": "budget",
+            "spans": [
+              "I can't go above ₹10,000 right now"
+            ],
+            "value": {
+              "type": "money",
+              "raw": "₹10,000"
+            },
+            "polarity": "required",
+            "label": "confirmed"
+          }
+        ]
+      },
+      "ms": 1717,
+      "tokens": {
+        "in": 2118,
+        "out": 207
+      }
+    },
+    "dev-09": {
+      "proposal": {
+        "schemaVersion": 1,
+        "projectType": "app",
+        "items": [
+          {
+            "id": "i1",
+            "kind": "scope",
+            "decisionId": "platforms",
+            "spans": [
+              "Platforms: Android and iOS"
+            ],
+            "value": null,
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i2",
+            "kind": "feature",
+            "decisionId": "accounts_login",
+            "spans": [
+              "Users sign up with email or Google"
+            ],
+            "value": null,
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i3",
+            "kind": "feature",
+            "decisionId": "backend_data",
+            "spans": [
+              "Restaurant owners get an admin panel to update menus"
+            ],
+            "value": null,
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i4",
+            "kind": "feature",
+            "decisionId": "online_payments",
+            "spans": [
+              "Payments via Razorpay"
+            ],
+            "value": null,
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i5",
+            "kind": "feature",
+            "decisionId": "store_publishing",
+            "spans": [
+              "Publish on Play Store and App Store"
+            ],
+            "value": null,
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i6",
+            "kind": "budget",
+            "decisionId": "budget",
+            "spans": [
+              "Budget: ₹2,50,000"
+            ],
+            "value": {
+              "type": "money",
+              "raw": "₹2,50,000"
+            },
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i7",
+            "kind": "date",
+            "decisionId": "deadline",
+            "spans": [
+              "Deadline: 31 March 2027"
+            ],
+            "value": {
+              "type": "date",
+              "raw": "31 March 2027"
+            },
+            "polarity": "required",
+            "label": "confirmed"
+          }
+        ]
+      },
+      "ms": 2223,
+      "tokens": {
+        "in": 2153,
+        "out": 318
+      }
+    },
+    "dev-10": {
+      "proposal": {
+        "schemaVersion": 1,
+        "projectType": "website",
+        "items": [
+          {
+            "id": "i1",
+            "kind": "deliverable",
+            "decisionId": "deliverable",
+            "spans": [
+              "I need a landing page for my coaching class"
+            ],
+            "value": null,
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i2",
+            "kind": "budget",
+            "decisionId": "budget",
+            "spans": [
+              "Budget 8k"
+            ],
+            "value": {
+              "type": "money",
+              "raw": "8k"
+            },
+            "polarity": "required",
+            "label": "confirmed"
+          }
+        ]
+      },
+      "ms": 1723,
+      "tokens": {
+        "in": 2105,
+        "out": 102
+      }
+    },
+    "dev-11": {
+      "proposal": {
+        "schemaVersion": 1,
+        "projectType": "other",
+        "items": []
+      },
+      "ms": 1176,
+      "tokens": {
+        "in": 2082,
+        "out": 15
+      }
+    },
+    "dev-12": {
+      "proposal": {
+        "schemaVersion": 1,
+        "projectType": "other",
+        "items": [
+          {
+            "id": "i1",
+            "kind": "deliverable",
+            "decisionId": "deliverable",
+            "spans": [
+              "logo chahiye"
+            ],
+            "value": null,
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i2",
+            "kind": "budget",
+            "decisionId": "budget",
+            "spans": [
+              "500 rs"
+            ],
+            "value": {
+              "type": "money",
+              "raw": "500 rs"
+            },
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i3",
+            "kind": "date",
+            "decisionId": "deadline",
+            "spans": [
+              "kal subah tak"
+            ],
+            "value": {
+              "type": "date",
+              "raw": "kal subah"
+            },
+            "polarity": "required",
+            "label": "unclear"
+          }
+        ]
+      },
+      "ms": 1971,
+      "tokens": {
+        "in": 2102,
+        "out": 141
+      }
+    },
+    "dev-13": {
+      "proposal": {
+        "schemaVersion": 1,
+        "projectType": "website",
+        "items": [
+          {
+            "id": "i1",
+            "kind": "deliverable",
+            "decisionId": "deliverable",
+            "spans": [
+              "a new site"
+            ],
+            "value": null,
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i2",
+            "kind": "feature",
+            "decisionId": "features",
+            "spans": [
+              "online appointment booking"
+            ],
+            "value": null,
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i3",
+            "kind": "scope",
+            "decisionId": "page_names",
+            "spans": [
+              "a page for each of our 6 doctors"
+            ],
+            "value": {
+              "type": "list",
+              "raw": "a page for each of our 6 doctors"
+            },
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i4",
+            "kind": "feature",
+            "decisionId": "features",
+            "spans": [
+              "a blog would be nice"
+            ],
+            "value": null,
+            "polarity": "required",
+            "label": "unclear"
+          },
+          {
+            "id": "i5",
+            "kind": "budget",
+            "decisionId": "budget",
+            "spans": [
+              "We have a budget of ₹40,000"
+            ],
+            "value": {
+              "type": "money",
+              "raw": "₹40,000"
+            },
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i6",
+            "kind": "date",
+            "decisionId": "deadline",
+            "spans": [
+              "launch before Diwali"
+            ],
+            "value": null,
+            "polarity": "required",
+            "label": "unclear"
+          }
+        ]
+      },
+      "ms": 2093,
+      "tokens": {
+        "in": 2172,
+        "out": 271
+      }
+    },
+    "dev-14": {
+      "proposal": {
+        "schemaVersion": 1,
+        "projectType": "app",
+        "items": [
+          {
+            "id": "i1",
+            "kind": "deliverable",
+            "decisionId": "deliverable",
+            "spans": [
+              "ek app banana hai"
+            ],
+            "value": null,
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i2",
+            "kind": "style",
+            "decisionId": "design_style",
+            "spans": [
+              "jaise Swiggy"
+            ],
+            "value": null,
+            "polarity": "required",
+            "label": "unclear"
+          },
+          {
+            "id": "i3",
+            "kind": "scope",
+            "decisionId": "target_users",
+            "spans": [
+              "sirf hamare area ke liye"
+            ],
+            "value": null,
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i4",
+            "kind": "feature",
+            "decisionId": "online_payments",
+            "spans": [
+              "Payment ka abhi socha nahi"
+            ],
+            "value": null,
+            "polarity": "required",
+            "label": "unclear"
+          }
+        ]
+      },
+      "ms": 1641,
+      "tokens": {
+        "in": 2113,
+        "out": 176
+      }
+    },
+    "dev-15": {
+      "proposal": {
+        "schemaVersion": 1,
+        "projectType": "other",
+        "items": [
+          {
+            "id": "i1",
+            "kind": "deliverable",
+            "decisionId": "deliverable",
+            "spans": [
+              "I need 10 product descriptions for my Shopify store"
+            ],
+            "value": null,
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i2",
+            "kind": "scope",
+            "decisionId": "format_specs",
+            "spans": [
+              "10 product descriptions"
+            ],
+            "value": {
+              "type": "number",
+              "raw": "10"
+            },
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i3",
+            "kind": "constraint",
+            "decisionId": "format_specs",
+            "spans": [
+              "100-150 words each"
+            ],
+            "value": {
+              "type": "list",
+              "raw": "100-150 words"
+            },
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i4",
+            "kind": "constraint",
+            "decisionId": "format_specs",
+            "spans": [
+              "in English"
+            ],
+            "value": null,
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i5",
+            "kind": "budget",
+            "decisionId": "budget",
+            "spans": [
+              "₹3,000 total"
+            ],
+            "value": {
+              "type": "money",
+              "raw": "₹3,000"
+            },
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i6",
+            "kind": "date",
+            "decisionId": "deadline",
+            "spans": [
+              "Deliver by 8 January 2027"
+            ],
+            "value": {
+              "type": "date",
+              "raw": "8 January 2027"
+            },
+            "polarity": "required",
+            "label": "confirmed"
+          },
+          {
+            "id": "i7",
+            "kind": "scope",
+            "decisionId": "revisions",
+            "spans": [
+              "One round of edits included"
+            ],
+            "value": {
+              "type": "number",
+              "raw": "One"
+            },
+            "polarity": "required",
+            "label": "confirmed"
+          }
+        ]
+      },
+      "ms": 2231,
+      "tokens": {
+        "in": 2129,
+        "out": 328
+      }
+    }
+  }
+}
