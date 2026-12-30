@@ -1,3 +1,5 @@
+// The frame around the workspace: sidebar (desktop), bottom tab bar (phone) and the page header with breadcrumbs.
+// The sidebar is also where the cached samples live, so a visitor can switch examples without pasting anything.
 import { ChevronRight, FileText, HelpCircle, ListChecks, MessageSquareText, PanelLeftClose, PanelLeftOpen, PencilLine, Search, ShieldCheck, Sparkles, Users } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Avatar, Kbd, cn } from './kit';
@@ -15,13 +17,8 @@ export function Logo({ size = 22 }: { size?: number }) {
 
 export interface SampleNav { id: string; name: string; active: boolean }
 
-export function Sidebar({ samples, onSample, onNew, onHow, onProof, onPalette, onTeam, status, view }: {
-  samples: SampleNav[]; onSample: (id: string) => void; onNew: () => void; onHow: () => void; onProof: () => void; onPalette: () => void; onTeam: () => void;
-  status: { tone: 'green' | 'blue' | 'yellow'; title: string; body: string }; view: 'workspace';
-}) {
-  const [collapsed, setCollapsed] = useState(false);
-  void view;
-  const Item = ({ icon, label, onClick, active, badge }: { icon: ReactNode; label: string; onClick: () => void; active?: boolean; badge?: ReactNode }) => (
+function Item({ icon, label, onClick, active, badge, collapsed }: { icon: ReactNode; label: string; onClick: () => void; active?: boolean; badge?: ReactNode; collapsed: boolean }) {
+  return (
     <button
       onClick={onClick} title={collapsed ? label : undefined}
       className={cn(
@@ -35,6 +32,15 @@ export function Sidebar({ samples, onSample, onNew, onHow, onProof, onPalette, o
       {!collapsed && badge}
     </button>
   );
+}
+
+// Desktop only (hidden below md; phones get MobileNav instead). Collapsing keeps just the icons, never unmounts items.
+export function Sidebar({ samples, onSample, onNew, onHow, onProof, onPalette, onTeam, status, view }: {
+  samples: SampleNav[]; onSample: (id: string) => void; onNew: () => void; onHow: () => void; onProof: () => void; onPalette: () => void; onTeam: () => void;
+  status: { tone: 'green' | 'blue' | 'yellow'; title: string; body: string }; view: 'workspace';
+}) {
+  const [collapsed, setCollapsed] = useState(false);
+  void view; // unused: only the workspace view exists
   const dot = status.tone === 'green' ? 'bg-[#10b981]' : status.tone === 'blue' ? 'bg-[#3b82f6]' : 'bg-[#eab308]';
   return (
     <aside className={cn('hidden md:flex flex-col shrink-0 border-r border-line bg-surface h-dvh sticky top-0 transition-[width] duration-200', collapsed ? 'w-[60px]' : 'w-[240px]')} aria-label="Sidebar">
@@ -60,19 +66,19 @@ export function Sidebar({ samples, onSample, onNew, onHow, onProof, onPalette, o
       </div>
       <nav className="flex-1 overflow-y-auto scrollbar-thin px-2 py-2 space-y-4">
         <div className="space-y-0.5">
-          <Item icon={<PencilLine size={16} />} label="Analyse a request" onClick={onNew} active={!samples.some((s) => s.active)} />
+          <Item collapsed={collapsed} icon={<PencilLine size={16} />} label="Analyse a request" onClick={onNew} active={!samples.some((s) => s.active)} />
         </div>
         <div className="space-y-0.5">
           {!collapsed && <div className="px-2 pb-1 text-[11.5px] font-medium text-ink-4">Samples</div>}
           {samples.map((s) => (
-            <Item key={s.id} icon={<FileText size={16} />} label={s.name} onClick={() => onSample(s.id)} active={s.active} />
+            <Item collapsed={collapsed} key={s.id} icon={<FileText size={16} />} label={s.name} onClick={() => onSample(s.id)} active={s.active} />
           ))}
         </div>
         <div className="space-y-0.5">
           {!collapsed && <div className="px-2 pb-1 text-[11.5px] font-medium text-ink-4">Help</div>}
-          <Item icon={<HelpCircle size={16} />} label="How it works" onClick={onHow} />
-          <Item icon={<ShieldCheck size={16} />} label="How was this checked?" onClick={onProof} />
-          <Item icon={<Users size={16} />} label="About the team" onClick={onTeam} />
+          <Item collapsed={collapsed} icon={<HelpCircle size={16} />} label="How it works" onClick={onHow} />
+          <Item collapsed={collapsed} icon={<ShieldCheck size={16} />} label="How was this checked?" onClick={onProof} />
+          <Item collapsed={collapsed} icon={<Users size={16} />} label="About the team" onClick={onTeam} />
         </div>
       </nav>
       {!collapsed && (
@@ -85,6 +91,8 @@ export function Sidebar({ samples, onSample, onNew, onHow, onProof, onPalette, o
   );
 }
 
+// Phone bottom bar. Plain #anchor links to the section ids in App.tsx; those sections carry scroll-mt-16 so the
+// sticky header does not cover their titles. The grid has one equal column per item, whatever the count.
 export function MobileNav({ items }: { items: { label: string; icon: ReactNode; to: string }[] }) {
   return (
     <nav aria-label="Sections" className="md:hidden fixed bottom-0 inset-x-0 z-30 border-t border-line bg-canvas/95 backdrop-blur grid h-14" style={{ gridTemplateColumns: `repeat(${items.length}, 1fr)` }}>
@@ -100,6 +108,10 @@ export const MOBILE_ICONS = {
   request: <FileText size={18} />, review: <ListChecks size={18} />, brief: <Sparkles size={18} />, questions: <MessageSquareText size={18} />,
 };
 
+// On desktop (md up) the window does not scroll: <main> does, inside a full-height column, so the header and sidebar
+// stay put and the sticky checks rail in App.tsx sticks to <main>. On phones the window scrolls normally and pb-16
+// keeps the last card clear of MobileNav. overflow-x-hidden is only a safety net: the real fix for sideways overflow
+// on phones is minmax(0,1fr) on the grid in App.tsx. The h1 is screen-reader only; the visible title is the breadcrumb.
 export function Page({ crumbs, actions, children }: { crumbs: { label: string }[]; actions?: ReactNode; children: ReactNode }) {
   return (
     <div className="flex flex-col min-h-dvh md:h-dvh md:min-h-0">
