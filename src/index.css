@@ -1,6 +1,17 @@
+/*
+ * Design tokens, base styles and the print stylesheet. Tailwind v4: tokens live in @theme (there is no tailwind config
+ * file), so `text-ink-3`, `bg-green-bg` and friends in the components come from here. Palette and radii follow the
+ * team leader's UI kit (design tokens only, README: Disclosure), with the text greys darkened, see below.
+ * vite.config.ts inlines this stylesheet into index.html at build time, so it can not fail as a separate request.
+ */
 @import "tailwindcss";
 
-/* Inter, Latin subset only (~48 KB). Rare glyphs such as ₹ fall back to the system font. */
+/*
+ * Inter, Latin subset only (about 48 KB). The first visit was downloading 270 KB of fonts (commit c67456e), which
+ * hurts on slow connections (the testers waited 11 s and 17 s). unicode-range lists what this file really covers, so the
+ * browser never fetches it for other scripts. The rupee sign U+20B9 is outside it and falls back to the system font:
+ * acceptable, because the digits next to it are still Inter. font-display: swap shows text at once in the fallback.
+ */
 @font-face {
   font-family: "Inter Variable";
   font-style: normal;
@@ -14,7 +25,13 @@
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  /* text, darkest to lightest */
+  /*
+   * Text, darkest to lightest. ink-3, ink-4 and placeholder are DARKER than the UI kit's originals (#6f7988, #8f99a8,
+   * #a4adba), which measure 4.4:1, 2.9:1 and 2.3:1 on white and failed the accessibility audit (axe) for normal-size
+   * text. Now 5.7:1, 5.3:1 and 4.9:1 on white; ink-4 is still 4.9:1 on surface-2, the tightest background it sits on.
+   * The yellow tone and the avatar colours were darkened for the same reason (commit 21c8633). Keep every text
+   * colour at 4.5:1 or better on the background it is used on; do not lighten these to make the page look softer.
+   */
   --color-ink: #1c1d1f;
   --color-ink-2: #505967;
   --color-ink-3: #5d6776;
@@ -38,7 +55,7 @@
   --color-accent-soft: #fdf1e1;
   --color-accent-line: #f5c98a;
 
-  /* status tones: text / background / border */
+  /* status tones: text / background / border. The text colour is the dark one; the bg and line only tint. */
   --color-green: #095a39;   --color-green-bg: #e9f7ef;   --color-green-line: #b9e4cb;
   --color-red: #b42318;     --color-red-bg: #fdecea;     --color-red-line: #f5c2bd;
   --color-yellow: #7a5500;  --color-yellow-bg: #fdf6d8;  --color-yellow-line: #f0dc93;
@@ -58,7 +75,7 @@
 
   --animate-pulse-ring: pulse-ring 1.4s var(--ease-out-soft) infinite;
   --animate-shimmer: shimmer 1.6s linear infinite;
-  --animate-flash: flash 1.3s var(--ease-out-soft);
+  --animate-flash: flash 1.3s var(--ease-out-soft); /* App.tsx clears `flash` after the same 1300 ms */
   --animate-fade-in: fade-in 0.16s var(--ease-out-soft);
   --animate-slide-in: slide-in 0.2s var(--ease-out-soft);
   --animate-pop-in: pop-in 0.16s var(--ease-out-soft);
@@ -72,6 +89,7 @@
   0% { background-position: -400px 0; }
   100% { background-position: 400px 0; }
 }
+/* the card you just reached from a highlight pulses once, so the eye finds it after the scroll */
 @keyframes flash {
   0%, 55% { background: var(--color-accent-soft); }
   100% { background: transparent; }
@@ -82,6 +100,7 @@
 @keyframes pop-in { from { transform: translateY(-8px) scale(0.98); opacity: 0; } to { transform: none; opacity: 1; } }
 
 @layer base {
+  /* smooth scroll is what the phone bottom-nav anchors (#review, #brief ...) use; off below for reduced motion */
   html { -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; scroll-behavior: smooth; }
   body {
     @apply bg-canvas text-ink font-sans;
@@ -92,9 +111,11 @@
     margin: 0;
   }
   ::selection { background: var(--color-accent-soft); }
+  /* one visible focus ring for every control; keyboard users trace highlights and cards with Tab and Enter */
   :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; border-radius: 6px; }
   input, textarea, select, button { font: inherit; letter-spacing: inherit; }
   button { cursor: pointer; }
+  /* every client quote in the UI is a <q>: the same curly marks everywhere, and screen readers announce a quotation */
   q { quotes: "“" "”"; }
   .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 }
@@ -112,24 +133,61 @@
   }
   .scrollbar-thin { scrollbar-width: thin; scrollbar-color: #d7dbe0 transparent; }
 
-  /* the highlighted request: evidence underlined, like the "receipts" in the draft screen */
+  /*
+   * The request as a document, with evidence underlined (Original.tsx). pre-wrap keeps the client's line breaks, which
+   * matters for pasted WhatsApp chats, and break-word stops one long URL from widening the page on a phone.
+   * Highlights are an inset underline plus a tint, never colour alone, so they do not depend on colour alone.
+   */
   .doc { white-space: pre-wrap; word-break: break-word; font-size: 15px; line-height: 26px; }
   .seg { border-radius: 3px; transition: background-color 160ms var(--ease-out-soft); }
   .seg[role="button"] { cursor: pointer; }
   .seg.confirmed { background: var(--color-green-bg); box-shadow: inset 0 -2px 0 var(--color-green-line); }
   .seg.unclear { background: var(--color-yellow-bg); box-shadow: inset 0 -2px 0 var(--color-yellow-line); }
+  /* "cue": found by the independent cue scan, no verified quote behind it. Paler than .unclear on purpose. */
   .seg.cue { background: #fffbea; box-shadow: inset 0 -2px 0 var(--color-yellow-line); border-bottom: 0; }
   .seg.confirmed:hover { background: #d7f0e2; }
   .seg.unclear:hover, .seg.cue:hover { background: #faefb8; }
+  /* masked noise (chat headers, quoted emails, signatures): struck through dotted, never clickable. Legend: App.tsx */
   .seg.ignored { color: var(--color-ink-4); text-decoration: line-through; text-decoration-style: dotted; text-decoration-color: #c9ced8; background: transparent; box-shadow: none; }
   .seg.active { outline: 2px solid var(--color-accent); outline-offset: 1px; }
   .flash { animation: var(--animate-flash); }
 }
 
+/* shimmer, slide-in and smooth scroll all stop for people who ask the OS for less motion */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
 
 @media print {
   aside, nav, header, .no-print { display: none !important; }
+}
+
+
+/*
+ * ------------------------------------------------------------ print: the brief only, as a plain document
+ * Print / Save as PDF used to print the app itself (sidebar, cards, colours). PrintView.tsx renders a separate
+ * hidden <article class="print-only">; on screen it is display:none, when printing it is the ONLY thing shown.
+ * App returns a fragment, so the workspace, mobile nav, drawers, toasts and PrintView are all direct children of
+ * #root, which is what lets `#root > *:not(.print-only)` hide everything else in one rule. The other selectors in
+ * that rule are a safety net for the toaster, dialogs, palette and corner team card if they ever mount elsewhere.
+ * Pinned by tests/ui.test.tsx, 'has a download button and a print-only brief with quotes, open points and the original'.
+ */
+.print-only { display: none; }
+@media print {
+  @page { margin: 18mm 16mm; }
+  html, body { background: #fff !important; }
+  #root > *:not(.print-only), [data-sonner-toaster], [role='dialog'], [cmdk-root], [data-team-card] { display: none !important; }
+  .print-only { display: block !important; color: #111; font-size: 11.5pt; line-height: 1.5; max-width: 170mm; margin: 0 auto; }
+  .print-only h1 { font-size: 20pt; line-height: 1.15; margin: 0 0 2pt; letter-spacing: -0.01em; }
+  .print-only h2 { font-size: 11pt; text-transform: uppercase; letter-spacing: 0.05em; color: #444; margin: 16pt 0 5pt; padding-bottom: 3pt; border-bottom: 0.75pt solid #bbb; break-after: avoid; }
+  .print-only .meta { color: #555; margin: 0 0 6pt; }
+  .print-only .note { color: #555; font-size: 10pt; margin: 4pt 0; }
+  .print-only ul, .print-only ol { margin: 0; padding-left: 16pt; }
+  .print-only ul { list-style: disc; }
+  .print-only ol { list-style: decimal; }
+  .print-only li { margin: 0 0 4pt; break-inside: avoid; }
+  .print-only .quote { color: #555; font-style: italic; }
+  .print-only .checks { list-style: none; padding-left: 0; }
+  .print-only .box { display: inline-block; width: 10pt; height: 10pt; margin-right: 5pt; border: 0.75pt solid #444; text-align: center; font-size: 8pt; line-height: 10pt; vertical-align: -1pt; }
+  .print-only blockquote { margin: 0; padding: 6pt 10pt; border-left: 2.5pt solid #bbb; color: #333; white-space: pre-wrap; }
 }
