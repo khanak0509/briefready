@@ -10,7 +10,7 @@ Results are written here, including what went wrong. Status: **tester 1 done (30
 4. Change one line of the brief. Copy the questions for WhatsApp.
 5. Would you send those questions to the client? What would you change?
 
-## Tester 1 (30 Dec 2026, a person outside the team; name not recorded)
+## Tester 1: BTech student (30 Dec 2026, outside the team; name not recorded)
 Test message (made up): a yoga studio wants a class-booking app, "maybe pay too, not sure yet", "calm and premium", "budget around 60k but can stretch a bit", before an anniversary in March, "Android first, iPhone later probably".
 
 First impression, in their words: it turns a vague client message into a project brief, quoting the client's words as proof and marking the rest "To be confirmed". Time to the full result: about 11 s on their connection (we measure 4 s on ours; the model itself took 3.1 s).
@@ -32,5 +32,5 @@ Would use it: yes, if the bugs were fixed. Liked: the client's words next to eac
 | Step names in our instructions did not match the page ("Copy for WhatsApp" only appears after a result) | our script, not the product | script wording to be corrected |
 | Wanted "What is being built" and "What it must do" merged | not changed | they are different decisions; with the hedge bug fixed the first one is now Confirmed so it is no longer asked |
 
-## Tester 2
-_(pending)_
+## Tester 2: freelance designer
+_(pending, expected 31 Dec)_
