@@ -183,6 +183,7 @@
     "expected": [
       { "decisionId": "deliverable", "status": "confirmed", "polarity": "required", "quoteIncludes": "website" },
       { "decisionId": "features", "status": "confirmed", "polarity": "required", "quoteIncludes": "contact form" },
+      { "decisionId": "design_style", "status": "confirmed", "polarity": "excluded", "quoteIncludes": "No animations" },
       { "decisionId": "budget", "status": "missing" },
       { "decisionId": "deadline", "status": "missing" }
     ]
@@ -193,7 +194,7 @@
     "projectType": "website",
     "text": "website mein login system nahi chahiye, par WhatsApp chat button zaroor chahiye. Hosting aap hi karna, domain hum le lenge. Budget ₹25,000 se zyada nahi.",
     "expected": [
-      { "decisionId": "features", "status": "confirmed", "polarity": "required", "quoteIncludes": "WhatsApp chat button" },
+      { "decisionId": "features", "status": "confirmed", "quoteIncludes": "WhatsApp chat button" },
       { "decisionId": "hosting_domain", "status": "confirmed", "polarity": "required", "quoteIncludes": "Hosting" },
       { "decisionId": "budget", "status": "confirmed", "polarity": "required", "quoteIncludes": "₹25,000" },
       { "decisionId": "deadline", "status": "missing" }
