@@ -1,0 +1,87 @@
+import { describe, expect, it } from 'vitest';
+import { analyze } from '../src/core/verify';
+import { parseDate } from '../src/core/values';
+import { item, proposal } from './helpers';
+
+// Found by pasting messy, unusual requests through the real model (30 Dec). Each case keeps the wording that broke.
+const status = (r: ReturnType<typeof analyze>, id: string) => r.decisions.find((d) => d.id === id)!;
+
+describe('limits written after the amount', () => {
+  it('"50K (NOT MORE!!)" is a budget limit, not an excluded budget', () => {
+    const text = 'NEED APP FOR MY GYM. BUDGET IS 50K (NOT MORE!!) DEADLINE 20 FEB 2027';
+    const r = analyze(text, proposal('app', [item('i1', 'budget', 'confirmed', 'budget', ['BUDGET IS 50K (NOT MORE'], { value: ['money', '50K'] })]));
+    expect(r.points[0].polarity).toBe('required');
+    expect(status(r, 'budget').status).toBe('confirmed');
+  });
+  it('"₹80,000, no more" and "5 pages not above" too', () => {
+    const r = analyze('Site for my shop. Budget ₹80,000, no more.', proposal('website', [item('i1', 'budget', 'confirmed', 'budget', ['Budget ₹80,000, no more'], { value: ['money', '₹80,000'] })]));
+    expect(r.points[0].polarity).toBe('required');
+  });
+});
+
+describe('a self-correction is never read as a refusal', () => {
+  it('"Deadline 12 Jan. No wait, 10 Jan." gives two dates that disagree, so Unclear, never "not needed"', () => {
+    const text = 'Logo for my startup. Deadline 12 Jan. No wait, 10 Jan. PNG and SVG files.';
+    const r = analyze(text, proposal('other', [
+      item('i1', 'date', 'confirmed', 'deadline', ['Deadline 12 Jan'], { value: ['date', '12 Jan'] }),
+      item('i2', 'date', 'confirmed', 'deadline', ['No wait, 10 Jan'], { value: ['date', '10 Jan'] }),
+    ]));
+    expect(r.points.every((p) => p.polarity === 'required')).toBe(true);
+    const d = status(r, 'deadline');
+    expect(d.status).toBe('unclear');
+    expect(d.conflict).toBeTruthy();
+  });
+  it('a real refusal that starts with "no" is still a refusal', () => {
+    const text = 'Need a website for my cafe. No online payments. 5 pages.';
+    const r = analyze(text, proposal('website', [item('i1', 'feature', 'confirmed', 'online_payments', ['No online payments'])]));
+    expect(r.points[0].polarity).toBe('excluded');
+  });
+});
+
+describe('"About" as a page name is not "about 5"', () => {
+  it('does not turn a page list into an approximate number', () => {
+    const text = 'Revamp our site. Pages: Home, About, Services, Contact. Need it by 30 Jan 2027.';
+    const r = analyze(text, proposal('website', [item('i1', 'feature', 'confirmed', 'page_names', ['Home, About, Services, Contact'])]));
+    expect(r.proof[0].reason).not.toMatch(/approximate/);
+  });
+  it('still catches "about 5 pages"', () => {
+    const r = analyze('Need about 5 pages for my site.', proposal('website', [item('i1', 'number', 'confirmed', 'page_count', ['about 5 pages'], { value: ['number', '5'] })]));
+    expect(status(r, 'page_count').status).toBe('unclear');
+  });
+});
+
+describe('Hindi in Devanagari', () => {
+  const text = 'मुझे अपनी दुकान के लिए एक वेबसाइट बनवानी है। बजट ₹20,000 है। ऑनलाइन पेमेंट नहीं चाहिए। 15 जनवरी तक चाहिए।';
+  it('reads a date with a Devanagari month', () => {
+    expect(parseDate('15 जनवरी')).toMatchObject({ day: 15, month: 1 });
+    expect(parseDate('२० फरवरी 2027')).toMatchObject({ day: 20, month: 2, year: 2027 });
+  });
+  it('reads "नहीं चाहिए" as not needed', () => {
+    const r = analyze(text, proposal('website', [item('i1', 'feature', 'confirmed', 'online_payments', ['ऑनलाइन पेमेंट नहीं चाहिए'])]));
+    expect(r.points[0].polarity).toBe('excluded');
+  });
+  it('reads "पता नहीं" and "सोचा नहीं" as not decided yet, not as a refusal', () => {
+    const t = 'वेबसाइट चाहिए। पेमेंट का अभी सोचा नहीं।';
+    const r = analyze(t, proposal('website', [item('i1', 'other', 'unclear', 'online_payments', ['पेमेंट का अभी सोचा नहीं'])]));
+    expect(r.points[0].polarity).toBe('required');
+  });
+  it('confirms a Devanagari deadline once the date is readable', () => {
+    const r = analyze(text, proposal('website', [item('i1', 'date', 'confirmed', 'deadline', ['15 जनवरी तक चाहिए'], { value: ['date', '15 जनवरी'] })]));
+    expect(status(r, 'deadline').status).toBe('confirmed');
+  });
+});
+
+describe('logo as the job is not a question about who supplies the logo', () => {
+  it('"Logo design for my startup" does not ask who provides photos and logo', () => {
+    const r = analyze('Logo design for my startup Zentra. Budget ₹5,000.', proposal('other', [item('i1', 'deliverable', 'confirmed', 'deliverable', ['Logo design for my startup Zentra'])]));
+    expect(status(r, 'media_assets').status).toBe('missing');
+  });
+  it('"logo will be provided by me" still counts for media', () => {
+    const r = analyze('Website for my shop. The logo will be provided by me.', proposal('website', [item('i1', 'feature', 'confirmed', 'media_assets', ['The logo will be provided by me'])]));
+    expect(status(r, 'media_assets').status).toBe('confirmed');
+  });
+  it('a product catalogue is not a list of pages', () => {
+    const r = analyze('Online store with a product catalogue of 40 products, filters by scent.', proposal('website', [item('i1', 'deliverable', 'confirmed', 'deliverable', ['Online store'])]));
+    expect(status(r, 'page_names').status).toBe('missing');
+  });
+});
