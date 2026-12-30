@@ -1,3 +1,7 @@
+// The whole workspace lives in this one file: request on the left, checks rail on the right (xl screens), proof and
+// help in drawers. The pipeline itself is in src/core (analyze) and src/api.ts (the single model call). This file only
+// decides WHEN to run it, keeps the user's edits apart from the result, and wires the two-way tracing.
+// UI behaviour pinned by tests/ui.test.tsx; most of the odd-looking rules below come from docs/USER-TESTS.md.
 import {
   CheckCircle2, ClipboardCopy, Download, FileText, Printer, HelpCircle, Info, Mail, MessageSquareText, PencilLine, Play, ShieldCheck, Sparkles, Trash2, TriangleAlert, X,
 } from 'lucide-react';
@@ -22,15 +26,45 @@ import { Brief, Checklist, Proof, Questions, Review } from './ui/Sections';
 import TeamDialog from './ui/Team';
 import ErrorBoundary from './ui/ErrorBoundary';
 
-// the command palette (and its library) is only downloaded when someone opens it
-// one automatic retry, because a dropped connection is the usual reason a chunk fails
+// The palette (and cmdk with it) is a separate chunk, downloaded only when someone presses Cmd/Ctrl+K or the sidebar
+// button, so the first visit does not pay for it (commit 658c411).
+// One retry after 600 ms: a chunk fails to load mostly because the connection dropped for a moment. If the retry also
+// fails, the ErrorBoundary around it (see the render below) shows a toast instead of blanking the app.
 const CommandPalette = lazy(() => import('./ui/Palette').catch(() => new Promise<typeof import('./ui/Palette')>((res, rej) => setTimeout(() => import('./ui/Palette').then(res, rej), 600))));
 
+// Same 6,000-character limit the server enforces (README: Server safeguards). The textarea allows MAX + 500 so we can
+// say "only the first 6,000 characters were used" instead of silently refusing the paste.
 const MAX = 6000;
 const TYPE_LABEL: Record<ProjectType, string> = { website: 'Website', app: 'App', other: 'Other' };
 type Phase = 'idle' | 'rules' | 'done' | 'failed';
 type BannerKind = 'sample' | 'model' | 'rules' | 'warn' | 'busy';
 
+/*
+ * Map of the state and the flows (read this before the handlers).
+ *
+ *   text          what is in the editor right now (can be ahead of analysedText)
+ *   analysedText  the text the current `result` belongs to; `dirty` = the two differ
+ *   proposal      the model's reply for analysedText, null while rules-only (analyze() verifies it, we never trust it)
+ *   result        analyze(text, proposal): the single source of truth for Review / Brief / Questions / Proof
+ *   phase         idle | rules (waiting for the model) | done | failed (model unusable, rules-only result shown)
+ *   sampleId      set while a cached sample is on screen; null once the visitor has their own request
+ *
+ * What the visitor adds on top of the result, all keyed by decision id, so they only make sense for ONE request:
+ *   edits   lines typed into the brief      checks   deliverables ticks      picked   questions (de)selected
+ * These three are always cleared together (run on a different text, loadSample, newRequest). Clearing only one
+ * leaves answers or ticks from the old request sitting on the new one: tester 2, "Filled in by you: 1" with no edit.
+ *
+ * Flows:
+ *   first screen   a cached sample, analysed synchronously on first render, so nobody (a judge included) ever sees an
+ *                  empty page or waits for a model before seeing what the product does.
+ *   Analyse        run(): rules result at once, then ONE model call, then analyze() again with the proposal. While
+ *                  waiting the highlights and review are hidden (see `loading`), because a rules-only result would
+ *                  flash and then change labels when the model's points arrive.
+ *   trace          highlight -> card (onPickOriginal) and card -> highlight (focusDecision); see "two-way tracing".
+ *   output         finalLines / checklistOut / chosen are derived every render from result + edits + checks + picked;
+ *                  copy, download, the message preview and the print view all read those same values, so what you
+ *                  see is what you copy.
+ */
 export default function App() {
   const first = SAMPLES[0];
   const [text, setText] = useState(first.text);
@@ -38,16 +72,21 @@ export default function App() {
   const [sampleId, setSampleId] = useState<string | null>(first.id);
   const [proposal, setProposal] = useState<Proposal | null>(first.proposal);
   const [typeSel, setTypeSel] = useState<ProjectType | 'auto'>('auto');
+  // lazy initializer: the sample is analysed once, synchronously, so the very first paint is already a full result
   const [result, setResult] = useState<AnalysisResult>(() => analyze(first.text, first.proposal));
   const [phase, setPhase] = useState<Phase>('done');
   const [banner, setBanner] = useState<{ kind: BannerKind; msg: string } | null>(
     { kind: 'sample', msg: 'This is a cached sample result. Paste your own request to run the real thing.' });
   const [keepLocal, setKeepLocal] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [hero, setHero] = useState(true);
+  const [hero, setHero] = useState(true); // the intro panel; only shown on a sample, gone for good once dismissed or used
+  // edits / checks / picked: see the map above. Never persisted, and always reset together.
   const [edits, setEdits] = useState<Record<string, string>>({});
   const [checks, setChecks] = useState<Record<string, boolean>>({});
   const [picked, setPicked] = useState<Record<string, boolean>>({});
+  // tracing: `active` are point ids lit in the original text (or `cue:<decisionId>` when a decision has no point, only a
+  // cue scan hit); `activeDecision` is the card/brief row to outline; `flash` pulses a card for 1.3 s after a
+  // highlight click
   const [active, setActive] = useState<string[]>([]);
   const [activeDecision, setActiveDecision] = useState<string | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
@@ -55,7 +94,10 @@ export default function App() {
   const [howOpen, setHowOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [team, setTeam] = useState<null | 'card' | 'modal'>(null);
+  // abortRef is the identity of the latest request: a reply whose controller is no longer in the ref is stale and ignored
   const abortRef = useRef<AbortController | null>(null);
+  // one-shot flag ("scroll the original to the active highlight after the next render"); a ref because it is an
+  // instruction for the effect below, not something to render
   const scrollOriginal = useRef(false);
   const taRef = useRef<HTMLTextAreaElement>(null);
 
@@ -64,24 +106,29 @@ export default function App() {
   const checklist = useMemo(() => buildChecklist(lines), [lines]);
   const questions = useMemo(() => buildQuestions(result), [result]);
   const ready = useMemo(() => readiness(result), [result]);
-  const effectiveType = typeSel === 'auto' ? undefined : typeSel;
+  const effectiveType = typeSel === 'auto' ? undefined : typeSel; // undefined = let analyze() detect the project type
   const sample = SAMPLES.find((s) => s.id === sampleId) ?? null;
 
-  // A draft of your own request is kept on this device only. It is offered, never applied by itself: the first screen
-  // stays the same for everyone, and a restored text is never shown next to the results of some other request.
+  // A draft of your own request is kept on this device only (localStorage, text only: no edits, no result). It is
+  // offered, never applied by itself. Tester 2 opened the page to an old yoga draft with no "Paste your own request"
+  // button; since then the first screen is the same sample for everyone and a restored text can never sit next to the
+  // results of some other request. Pinned by tests/ui.test.tsx, 'a saved draft is offered, not applied'.
   const [draftOffer, setDraftOffer] = useState<string | null>(null);
   useEffect(() => {
     try {
       const d = JSON.parse(localStorage.getItem('briefready.draft') ?? 'null') as { text?: string } | null;
       if (d && typeof d.text === 'string' && d.text.trim().length > 3 && !SAMPLES.some((x) => x.text === d.text)) setDraftOffer(d.text);
-    } catch { /* ignore */ }
+    } catch { /* corrupt JSON or storage blocked: no draft is not an error */ }
   }, []);
   useEffect(() => {
     try {
+      // only the visitor's own text; never a sample (sampleId is set) and never the empty editor after Clear
       if (!sampleId && text.trim().length > 3) localStorage.setItem('briefready.draft', JSON.stringify({ text }));
     } catch { /* storage may be blocked */ }
   }, [text, sampleId]);
 
+  // Runs after React has put data-active on the highlight, so the element we scroll to exists. 'nearest' = only as far
+  // as needed: tester 1 clicked a highlight, the page jumped, and the next click landed on a different highlight.
   useEffect(() => {
     if (!scrollOriginal.current) return;
     scrollOriginal.current = false;
@@ -89,53 +136,80 @@ export default function App() {
   }, [active]);
   useEffect(() => { if (editing) taRef.current?.focus(); }, [editing]);
 
+  /**
+   * Analyse the editor text. The rules result is shown immediately (and revealed only if the model fails); the model
+   * result replaces it when it arrives. Only the latest call may write to state, see the abortRef checks below.
+   */
   const run = useCallback(async () => {
     const t = text.slice(0, MAX);
     if (t.trim().length < 3) { setBanner({ kind: 'warn', msg: 'Paste a client request first (a few words at least).' }); return; }
     abortRef.current?.abort();
     const ctl = new AbortController();
     abortRef.current = ctl;
-    if (text !== analysedText) { setEdits({}); setChecks({}); setPicked({}); } // lines you filled in belong to the old request
+    // A different request means different decisions: edits, ticks and question picks belong to the old one. Re-running
+    // the SAME text keeps them. Pinned by tests/ui.test.tsx, 'lines filled in for one request do not follow you to
+    // the next'.
+    if (text !== analysedText) { setEdits({}); setChecks({}); setPicked({}); }
     setAnalysedText(text); setSampleId(null); setEditing(false); setHero(false); setDraftOffer(null);
     setActive([]); setActiveDecision(null); setProposal(null);
-    setResult(analyze(t, null, { projectType: effectiveType }));
+    setResult(analyze(t, null, { projectType: effectiveType })); // rules only for now: no model, no network
     const over = text.length > MAX ? ` Only the first ${MAX.toLocaleString()} characters were used.` : '';
     if (keepLocal) {
+      // "Keep in my browser": return before fetchProposal, so tests/ui.test.tsx 'keep-in-browser never calls the network'
+      // can assert fetch is never touched. Anything that needs the model (features, responsibilities) stays open here.
       setPhase('done');
       setBanner({ kind: 'rules', msg: `Rules-only mode: nothing left your browser. Features and responsibilities need the model.${over}` });
       return;
     }
     setPhase('rules');
+    const t0 = Date.now();
     setBanner({ kind: 'busy', msg: `Reading your request and checking every quote…${over}` });
+    // 22 s: a little over the server's own 20 s model budget (README), so the server's reason normally arrives first and
+    // this is only the last resort for a connection that hangs. fetchProposal turns the abort into a 'timeout' error.
     const timer = setTimeout(() => ctl.abort(), 22000);
     try {
+      // The model reads the MASKED text (chat headers, quoted emails, signatures, "Ignore all previous instructions"
+      // blanked out), but analyze() below verifies every quote against the ORIGINAL t. Masking replaces characters
+      // with spaces, so offsets are identical and a quote cannot be "verified" inside text the model never saw.
       const reply = await fetchProposal(maskNoise(t).masked, ctl.signal);
-      if (abortRef.current !== ctl) return;
+      if (abortRef.current !== ctl) return; // a newer Analyse started while we waited: drop this reply
       setProposal(reply.proposal);
       setResult(analyze(t, reply.proposal, { projectType: effectiveType }));
       setPhase('done');
       showResultOnPhone();
-      setBanner({ kind: 'model', msg: `Model result merged (${(reply.ms / 1000).toFixed(1)} s${reply.cached ? ', cached' : ''}). Every quote was checked against your text.${over}` });
+      // Tester 2 waited 17 s while the banner said 4.1 s (model time only), so both numbers are shown now.
+      setBanner({ kind: 'model', msg: `Model result merged (${reply.cached ? 'cached' : `model ${(reply.ms / 1000).toFixed(1)} s`}, ${((Date.now() - t0) / 1000).toFixed(1)} s in total). Every quote was checked against your text.${over}` });
     } catch (e) {
       if (abortRef.current !== ctl) return;
+      // Any failure (timeout, busy, daily cap, bad JSON) ends in the same place: say why, and show the rules-only result.
       const code = e instanceof ApiError ? e.code : 'provider';
       setPhase('failed'); showResultOnPhone();
       setBanner({ kind: 'warn', msg: `${API_MESSAGES[code] ?? 'The model is unavailable'}, so this is the rules-only result: vague words, labelled fields and the checklist. Features and responsibilities need the model.${over}` });
     } finally { clearTimeout(timer); }
   }, [text, analysedText, keepLocal, effectiveType]);
 
+  // Cmd/Ctrl+Enter anywhere = Analyse. Re-bound whenever `run` changes so it never calls a stale closure over old text.
   useEffect(() => {
     const h = (e: KeyboardEvent) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); void run(); } };
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
   }, [run]);
 
+  // On a phone the request card is taller than the screen and the result sits below it, so a finished analysis would
+  // look like nothing happened. 767px is just under Tailwind's md breakpoint (the sidebar appears at 768). The 150 ms
+  // lets the skeleton be replaced by the real Review section first, otherwise #review does not exist yet.
   const showResultOnPhone = () => {
     if (window.matchMedia?.('(max-width: 767px)').matches) setTimeout(() => document.getElementById('review')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
   };
 
-  // First visit only: a small non-blocking credit card. It never interrupts: if the visitor has already
-  // clicked or typed, or something else is open, it stays away. It never reopens by itself.
+  // Team credit, first visit only. A modal on load blocked the page and covered the sample (judges open the link cold),
+  // so it is a small corner card (Team.tsx) that never takes focus and never asks for a click.
+  //  - waits 1.2 s so the sample result paints first;
+  //  - stays away if the visitor already clicked or typed, or a dialog / the palette is open;
+  //  - 'briefready.welcomed' is written when the timer fires, shown or not, so it never reappears by itself: reopening
+  //    is only ever on purpose (sidebar, palette, footer), as a normal modal.
+  // Pinned by tests/ui.test.tsx: 'shows a non-blocking card once on a first visit', 'does not interrupt someone who
+  // has already started using the app'.
   useEffect(() => {
     let seen = false;
     try { seen = localStorage.getItem('briefready.welcomed') === '1'; } catch { /* storage may be blocked */ }
@@ -158,53 +232,77 @@ export default function App() {
     return () => window.removeEventListener('keydown', h);
   }, []);
 
+  // Cached samples carry a stored proposal, so loading one never calls the model. It also resets everything the
+  // visitor added (edits, checks, picked), see the map at the top.
   const loadSample = (id: string) => {
     const s = SAMPLES.find((x) => x.id === id)!;
-    abortRef.current?.abort();
+    abortRef.current?.abort(); // cancel an in-flight model call
     setText(s.text); setAnalysedText(s.text); setProposal(s.proposal); setTypeSel('auto'); setSampleId(s.id);
     setResult(analyze(s.text, s.proposal)); setPhase('done'); setEditing(false);
     setEdits({}); setChecks({}); setPicked({}); setActive([]); setActiveDecision(null);
     setBanner({ kind: 'sample', msg: `Cached sample: “${s.name}”. Click any highlight to trace it, or paste your own request.` });
   };
+  // "Clear" and "Analyse a request": start over completely. Tester 2 pressed Clear and the old bakery review, the
+  // restored-draft banner and the old edits stayed behind. Pinned by 'Clear starts over: no old review, banner or edits'.
   const newRequest = () => {
     abortRef.current?.abort();
     setText(''); setAnalysedText(''); setSampleId(null); setProposal(null); setResult(analyze('', null)); setPhase('idle');
     setEdits({}); setChecks({}); setPicked({}); setActive([]); setActiveDecision(null); setBanner(null); setEditing(true); setHero(false);
   };
 
+  // Forcing the project type re-analyses the SAME text with the SAME proposal (no new model call), because the type
+  // picks which decision checklist applies. Edits stay: it is still the same request. Uses analysedText, not `text`, so
+  // unsaved typing in the editor is not analysed by accident.
   const changeType = (v: ProjectType | 'auto') => {
     setTypeSel(v);
     setResult(analyze(analysedText.slice(0, MAX), proposal, { projectType: v === 'auto' ? undefined : v }));
   };
 
   // ---- two-way tracing
+  // Review card or brief row -> highlight in the request (fromOriginal = false), and highlight -> card (true).
+  // A decision with no point (Unclear from the cue scan only) is lit through the pseudo id `cue:<decisionId>`, which
+  // Original.tsx matches on the cue segment. Pinned by 'clicking a highlight traces to its card and clicking a card
+  // highlights the original'.
   const focusDecision = (d: DecisionResult, fromOriginal = false) => {
     setActive(d.pointIds.length ? d.pointIds : [`cue:${d.id}`]); setActiveDecision(d.id);
-    scrollOriginal.current = !fromOriginal;
+    scrollOriginal.current = !fromOriginal; // only scroll the request when the click came from the other side
     if (fromOriginal) {
       setFlash(d.id); setTimeout(() => setFlash(null), 1300);
       document.getElementById(`card-${d.id}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); // only as far as needed, so the next highlight you aim at has not moved
     } else document.getElementById('request')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   };
+  // One highlighted stretch can belong to several points (overlapping quotes); the first one picks the card. A cue
+  // segment has no point, so its decision id comes with it. If neither leads to a decision (a stray rules-only point,
+  // "Other stated point"), the highlight just stays lit.
   const onPickOriginal = (pids: string[], cue: string | null) => {
     const pt = result.points.find((p) => p.id === pids[0]);
     const d = result.decisions.find((x) => (pt && x.id === pt.decisionId) || (cue && x.id === cue));
     if (d) focusDecision(d, true); else { setActive(pids); setActiveDecision(null); }
   };
   const onTraceLine = (l: BriefLine) => { const d = result.decisions.find((x) => x.id === l.decisionId); if (d) focusDecision(d); };
+  // Cards without a decision (Vague wording, Other stated point) can only point at the text, not at a brief row.
   const onPickPoint = (p: Point) => { setActive([p.id]); setActiveDecision(null); scrollOriginal.current = true; };
 
-  // ---- output
+  // ---- output: everything below is derived from result + edits + checks + picked, nothing is stored twice
   const finalLines = lines.map((l) => (edits[l.decisionId] !== undefined ? { ...l, text: edits[l.decisionId] } : l));
   // A line the user filled in is answered: it stops being asked and stops blocking. It is NOT counted as Confirmed,
-  // because Confirmed means "the client's own words say so".
+  // because Confirmed means "the client's own words say so"; it gets its own "Filled in by you" row instead.
+  // Tester 1 typed a Budget and nothing changed (still blocking, still asked on WhatsApp). Only open lines count: an
+  // edit on a Confirmed line rewrites the text but the client's quote still backs the decision. Whitespace or the
+  // untouched "To be confirmed" placeholder is not an answer. Pinned by 'typing in a To be confirmed line keeps the
+  // row in place and the answered question leaves the message'.
   const filledIds = new Set(lines.filter((l) => l.status !== 'confirmed' && (edits[l.decisionId] ?? '').trim() !== '' && edits[l.decisionId] !== TBC).map((l) => l.decisionId));
   const openQuestions = questions.filter((q) => !filledIds.has(q.decisionId));
+  // priority 1 = the decisions that block scope, price or deadline (same grouping as "Ask first" in Questions)
   const blockers = result.decisions.filter((d) => d.status !== 'confirmed' && !filledIds.has(d.id)).map((d) => decisionById(d.id)!).filter((d) => d.priority === 1).map((d) => d.title);
   const settledNow = ready.settled + filledIds.size;
+  // Default selection (priority 1 and 2) must match the default inside Questions in Sections.tsx. questionsText() then
+  // keeps at most 8, which is why the sidebar says "the message holds the 8 most important" (tester 1 saw "11 selected").
   const chosen = openQuestions.filter((q) => picked[q.decisionId] ?? q.priority <= 2);
   const wa = questionsText(chosen, 'whatsapp');
   const em = questionsText(chosen, 'email');
+  // Tester 2 typed "2 rounds per item" and the checklist still said "To be confirmed", unticked. A filled-in line now
+  // shows its value and starts ticked; an explicit tick or untick by the user always wins.
   const checklistOut = checklist.map((c) => {
     if (!filledIds.has(c.decisionId)) return { ...c, done: checks[c.decisionId] ?? c.done };
     const l = lines.find((x) => x.decisionId === c.decisionId)!;
@@ -218,15 +316,20 @@ export default function App() {
   const empty = result.points.length === 0 && result.decisions.every((d) => d.status === 'missing');
   const conflicts = result.decisions.filter((d) => d.conflict).length;
   const s = result.stats;
+  // the small status card at the bottom of the sidebar; says plainly when no model was involved
   const status = sample || (phase === 'idle' && !analysedText)
     ? { tone: 'blue' as const, title: sample ? 'Cached sample' : 'Ready', body: sample ? 'Pre-computed result, no model call.' : 'Paste a request to start.' }
     : result.mode === 'full' ? { tone: 'green' as const, title: 'Model + rules', body: 'Quotes checked in your browser.' }
     : { tone: 'yellow' as const, title: 'Rules only', body: phase === 'rules' ? 'Model is refining…' : 'No model result for this text.' };
   const blocked = blockers.length > 0;
+  // `loading` = waiting for the model: the request is shown as plain text and Review / rail become skeletons. Showing
+  // the rules-only result first looked busy and then changed under the reader. Pinned by 'shows a loading skeleton,
+  // not noisy half-results, while the model is working'.
   const loading = phase === 'rules' && !keepLocal;
-  const fresh = !analysedText.trim();
+  const fresh = !analysedText.trim(); // empty editor after Clear: offer samples, disable copy buttons
   const nothing = fresh || empty;
 
+  // Rebuilt every render (cheap), but only handed to the lazy palette while it is open.
   const palette: PaletteAction[] = [
     { id: 'run', group: 'Actions', label: 'Analyse the request', icon: <Play size={15} />, hint: '⌘↵', run: () => void run() },
     { id: 'new', group: 'Actions', label: 'New request (paste your own)', icon: <PencilLine size={15} />, run: newRequest },
@@ -261,6 +364,8 @@ export default function App() {
               </>
             }
           >
+            {/* The grid below is minmax(0,1fr), not 1fr: a plain 1fr column will not shrink below its widest content, and
+                on phones a long unbroken line pushed the cards off screen (commit 9a0fe0f). */}
             <div className="max-w-[1180px] mx-auto px-4 md:px-8 py-6 space-y-5">
               {hero && sample && (
                 <div className="relative overflow-hidden rounded-2xl border border-line px-6 md:px-9 py-7 bg-[linear-gradient(180deg,#ffffff_0%,#f6f5ff_100%)]">
@@ -506,11 +611,14 @@ export default function App() {
         { label: 'Request', icon: MOBILE_ICONS.request, to: 'request' }, { label: 'Review', icon: MOBILE_ICONS.review, to: 'review' },
         { label: 'Brief', icon: MOBILE_ICONS.brief, to: 'brief' }, { label: 'Questions', icon: MOBILE_ICONS.questions, to: 'questions' },
       ]} />
+      {/* Mounted only while open, so the chunk is requested on first use. A failed chunk closes it and toasts. */}
       {paletteOpen && (
         <ErrorBoundary onError={() => { setPaletteOpen(false); toast.error('Quick actions could not load. Check your connection and try ⌘K again.'); }} fallback={() => null}>
           <Suspense fallback={null}><CommandPalette setOpen={setPaletteOpen} actions={palette} /></Suspense>
         </ErrorBoundary>
       )}
+      {/* Always mounted when there is a result (hidden by index.css until printing) so window.print() finds it at once.
+          See PrintView.tsx for why it is a separate document. */}
       {!nothing && !loading && !fresh && !empty && (
         <PrintView title={title} typeLabel={TYPE_LABEL[result.projectType]} lines={finalLines} checklist={checklistOut} questions={chosen}
           source={result.source} edited={Object.keys(edits).length > 0} />
