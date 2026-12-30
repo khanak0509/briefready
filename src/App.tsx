@@ -153,7 +153,10 @@ export default function App() {
     setAnalysedText(text); setSampleId(null); setEditing(false); setHero(false); setDraftOffer(null);
     setActive([]); setActiveDecision(null); setProposal(null);
     setResult(analyze(t, null, { projectType: effectiveType })); // rules only for now: no model, no network
-    const over = text.length > MAX ? ` Only the first ${MAX.toLocaleString()} characters were used.` : '';
+    // Anything past MAX is dropped before it reaches the checker, so a budget or deadline written there shows up as Missing
+    // and gets asked again. Saying "only the first 6,000 were used" in a green banner was too easy to miss (Nayan's
+    // break-it test, a 6,493-character message ending in the budget): the banner is now yellow and says what was lost.
+    const over = text.length > MAX ? ` WARNING: only the first ${MAX.toLocaleString()} of your ${text.length.toLocaleString()} characters were read. The last ${(text.length - MAX).toLocaleString()} were NOT analysed, so anything written there (a budget, a deadline) will wrongly show as Missing. Shorten the text or split it.` : '';
     if (keepLocal) {
       // "Keep in my browser": return before fetchProposal, so tests/ui.test.tsx 'keep-in-browser never calls the network'
       // can assert fetch is never touched. Anything that needs the model (features, responsibilities) stays open here.
@@ -178,7 +181,7 @@ export default function App() {
       setPhase('done');
       showResultOnPhone();
       // Tester 2 waited 17 s while the banner said 4.1 s (model time only), so both numbers are shown now.
-      setBanner({ kind: 'model', msg: `Model result merged (${reply.cached ? 'cached' : `model ${(reply.ms / 1000).toFixed(1)} s`}, ${((Date.now() - t0) / 1000).toFixed(1)} s in total). Every quote was checked against your text.${over}` });
+      setBanner({ kind: over ? 'warn' : 'model', msg: `Model result merged (${reply.cached ? 'cached' : `model ${(reply.ms / 1000).toFixed(1)} s`}, ${((Date.now() - t0) / 1000).toFixed(1)} s in total). Every quote was checked against your text.${over}` });
     } catch (e) {
       if (abortRef.current !== ctl) return;
       // Any failure (timeout, busy, daily cap, bad JSON) ends in the same place: say why, and show the rules-only result.
@@ -434,6 +437,11 @@ export default function App() {
                       <label htmlFor="req" className="text-[13px] font-medium">Paste the client's request</label>
                       <Textarea id="req" ref={taRef} value={text} onChange={(e) => setText(e.target.value)} rows={9} maxLength={MAX + 500} spellCheck={false}
                         placeholder="Example: “Need a modern website for my shop, quickly. Budget is flexible.”" />
+                      {text.length > MAX && (
+                        <p role="alert" className="rounded-lg border border-yellow-line bg-yellow-bg px-3 py-2 text-[12.5px] text-yellow">
+                          The last {(text.length - MAX).toLocaleString()} characters will <b>not</b> be read. Anything written there, such as a budget or a deadline, will show as Missing. Shorten the text or split it.
+                        </p>
+                      )}
                       <div className="flex items-center gap-3 flex-wrap">
                         <span className={cn('text-[12.5px] tabular-nums', text.length > MAX ? 'text-yellow font-medium' : 'text-ink-4')}>{text.length.toLocaleString()} / {MAX.toLocaleString()}</span>
                         <label className="flex items-center gap-1.5 text-[12.5px] text-ink-3 cursor-pointer">
