@@ -139,18 +139,23 @@ export function ruleScan(source: string, segs: Range[], opts: { numbers: boolean
   // 2. explicitly labelled fields: the only things rules alone may confirm. The label is the client's own statement of
   // what the value is, and the value still has to parse (a readable amount, an exact non-relative date), else Unclear.
   // Pinned by tests/edge.test.ts, 'rules-only mode confirms only explicitly labelled fields'.
+  // A labelled value is settled only when it is just the amount or the date. Any doubt word, second number, bracket or
+  // contrast ("around 30k", "25k maybe", "20k (last project)", "10k nahi 12k hai", "150k, actually 50k") stays Unclear.
+  const DOUBT = /\b(?:maybe|perhaps|around|about|approx\w*|roughly|nearly|almost|probably|tentative\w*|if|unless|but|actually|however|last|previous|earlier|before|old|nahi|nahin|not|no|or|ya|to|se|tak|between|upto|up|atleast|least|only|max\w*|min\w*|more|less|over|under|below|above|approved|subject)\b|[()?]/i;
+  const bareAmount = (raw: string) => !DOUBT.test(raw) && (raw.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).length === 1;
+  const bareDate = (raw: string) => !DOUBT.test(raw);
   for (const lm of source.matchAll(LABELLED)) {
     const label = lm[1].toLowerCase();
     const [vs, ve] = (lm as RegExpMatchArray & { indices: [number, number][] }).indices[2];
     const range = { start: vs, end: ve };
     const raw = source.slice(vs, ve);
     if (/budget/.test(label)) {
-      const ok = !!parseMoney(raw);
+      const ok = !!parseMoney(raw) && bareAmount(raw);
       out.push(mk(source, 'budget', 'budget', range, ok ? 'confirmed' : 'unclear',
         ok ? [] : ['a budget label without a readable amount'], [], { type: 'money', raw }));
     } else {
       const d = parseDate(raw);
-      const ok = !!d && !d.relative;
+      const ok = !!d && !d.relative && bareDate(raw);
       out.push(mk(source, 'date', 'deadline', range, ok ? 'confirmed' : 'unclear',
         ok ? [] : ['a deadline label without an exact date'], [], { type: 'date', raw }));
     }
