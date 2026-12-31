@@ -279,3 +279,20 @@ describe('Hindi multipliers and compound amounts', () => {
     it(`"${span}" alone out of "${text}" is not accepted`, () => expect(st(text, span, span)).not.toBe('confirmed'));
   it('the whole compound amount is Confirmed', () => expect(st('Budget 1 lakh 50 thousand', '1 lakh 50 thousand', '1 lakh 50 thousand')).toBe('confirmed'));
 });
+
+describe('the same checks apply when the model quotes only a short piece of the sentence', () => {
+  const st = (text: string, span: string, id: string, kind: 'budget' | 'date', type: 'money' | 'date', raw: string) =>
+    decision(analyze(text, proposal('website', [item('i1', kind, 'confirmed', id, [span], { value: [type, raw] })])), id).status;
+  for (const [text, span] of [['Budget 20k or 25k', '20k'], ['Budget 5k per page, 50k total', '5k'], ['Budget 30k per month', '30k'], ['Budget 10k, sorry 12k', '10k']])
+    it(`"${span}" out of "${text}" is not Confirmed`, () => expect(st(text, span, 'budget', 'budget', 'money', span)).not.toBe('confirmed'));
+  it('"10 Jan" out of "Deadline 10 Jan to 15 Jan" is not Confirmed', () => expect(st('Deadline 10 Jan to 15 Jan', '10 Jan', 'deadline', 'date', 'date', '10 Jan')).not.toBe('confirmed'));
+  it('a plain short quote is still Confirmed', () => expect(st('Budget 25k. 5 pages please.', '25k', 'budget', 'budget', 'money', '25k')).toBe('confirmed'));
+});
+
+describe('a range quoted by one end is shown as the whole range', () => {
+  it('"15k" out of "Budget 15k to 20k" displays the range, not 15k', () => {
+    const r = analyze('Budget 15k to 20k', proposal('website', [item('i1', 'budget', 'confirmed', 'budget', ['15k'], { value: ['money', '15k'] })]));
+    const shown = buildBrief(r).find((l) => l.decisionId === 'budget')!.text;
+    expect(shown).toMatch(/15,000.*20,000|15k.*20k/);
+  });
+});
