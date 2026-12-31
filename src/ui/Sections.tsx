@@ -102,13 +102,13 @@ export function Review({ result, activeKey, flash, onPick, onPickPoint }: Review
               );
             })}
             {g === 'confirmed' && other.map((p) => (
-              <article key={p.id} className="card confirmed px-4 py-3 hover:bg-surface cursor-pointer" tabIndex={0} onClick={() => onPickPoint(p)}>
+              <article key={p.id} className="card confirmed px-4 py-3 hover:bg-surface cursor-pointer" tabIndex={0} onClick={() => onPickPoint(p)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPickPoint(p); } }}>
                 <div className="flex items-center gap-2">{STATUS_ICON.confirmed}<span className="font-medium">Other stated point</span></div>
                 <div className="mt-2 ml-6"><q className="rounded-md bg-surface-2 px-1.5 py-0.5 text-[13.5px]">{p.quote}</q></div>
               </article>
             ))}
             {g === 'unclear' && stray.map((p) => (
-              <article key={p.id} className="card unclear px-4 py-3 hover:bg-surface cursor-pointer" tabIndex={0} onClick={() => onPickPoint(p)}>
+              <article key={p.id} className="card unclear px-4 py-3 hover:bg-surface cursor-pointer" tabIndex={0} onClick={() => onPickPoint(p)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPickPoint(p); } }}>
                 <div className="flex items-center gap-2">{STATUS_ICON.unclear}<span className="font-medium">Vague wording</span><Chip>From a word list</Chip></div>
                 <div className="mt-2 ml-6 space-y-1">
                   <q className="rounded-md bg-surface-2 px-1.5 py-0.5 text-[13.5px]">{p.quote}</q>

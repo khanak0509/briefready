@@ -256,7 +256,9 @@ export default function App() {
   const newRequest = () => {
     abortRef.current?.abort();
     abortRef.current = null; // see loadSample
-    setText(''); setAnalysedText(''); setSampleId(null); setProposal(null); setResult(analyze('', null)); setPhase('idle');
+    setText(''); setAnalysedText(''); setSampleId(null); setProposal(null); setResult(analyze('', null)); setPhase('idle'); setTypeSel('auto');
+    try { localStorage.removeItem('briefready.draft'); } catch { /* storage may be blocked */ }
+    setDraftOffer(null);
     setEdits({}); setChecks({}); setPicked({}); setActive([]); setActiveDecision(null); setBanner(null); setEditing(true); setHero(false);
   };
 
@@ -438,7 +440,7 @@ export default function App() {
                   {editing ? (
                     <div className="p-4 space-y-3">
                       <label htmlFor="req" className="text-[13px] font-medium">Paste the client's request</label>
-                      <Textarea id="req" ref={taRef} value={text} onChange={(e) => setText(e.target.value)} rows={9} maxLength={MAX + 500} spellCheck={false}
+                      <Textarea id="req" ref={taRef} value={text} onChange={(e) => setText(e.target.value)} rows={9} maxLength={50000} spellCheck={false}
                         placeholder="Example: “Need a modern website for my shop, quickly. Budget is flexible.”" />
                       {text.length > MAX && (
                         <p role="alert" className="rounded-lg border border-yellow-line bg-yellow-bg px-3 py-2 text-[12.5px] text-yellow">
@@ -670,11 +672,11 @@ export default function App() {
             <div className="font-medium text-ink">Measured, not just claimed</div>
             <p>We wrote 40 client messages (clear, vague, negated, Hinglish, with hidden instructions) and the answers a careful freelancer would expect. 15 were used to tune the prompt; 25 were kept back and run once.</p>
             <ul className="space-y-1 text-ink-2">
-              <li><b className="tabular-nums">94%</b> of decisions on the held-out 25 matched the expected status.</li>
-              <li><b className="tabular-nums">100%</b> of Confirmed points were real slices of the client's text (94 of 94).</li>
+              <li><b className="tabular-nums">93.8%</b> of decisions on the held-out 25 matched the expected status on the first run (122 of 130).</li>
+              <li>All <b className="tabular-nums">93</b> Confirmed quotes on that run were found in the client's text. A real quote can still carry the wrong label.</li>
               <li>The mistakes we found are listed in the repository, not hidden: <span className="font-mono text-[12px]">samples/gold/PROMPT-LOG.md</span>.</li>
             </ul>
-            <p className="text-ink-3">The expected answers are still being double-checked by two teammates, so treat the figures as provisional.</p>
+            <p className="text-ink-3">The expected answers were drafted with AI help and checked by two teammates (one label is still contested), so treat the figures as provisional.</p>
           </Card>
           <div className="flex gap-2"><Chip tone="green">Confirmed: stated explicitly</Chip><Chip tone="yellow">Unclear: vague or soft</Chip><Chip tone="red">Missing: not mentioned</Chip></div>
         </div>
