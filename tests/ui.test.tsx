@@ -151,6 +151,15 @@ describe('editing and copying', () => {
     expect(md.split('## To be confirmed with the client')[1]?.split('## Deliverables')[0] ?? '').not.toMatch(/Budget/);
   });
 
+  it('leaving a Confirmed line with "To be confirmed" in it puts the client\'s words back', () => {
+    render(<App />);
+    const field = () => screen.getByLabelText('Budget') as HTMLTextAreaElement;
+    const original = field().value;
+    fireEvent.change(field(), { target: { value: 'To be confirmed' } });
+    fireEvent.blur(field());
+    expect(field().value).toBe(original);
+  });
+
   it('does not copy the previous request\'s brief after the text was changed', async () => {
     // Outside review, 31 Dec: edit the request, skip Analyse, press Copy: the old brief was copied.
     render(<App />);

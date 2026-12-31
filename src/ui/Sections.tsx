@@ -168,6 +168,9 @@ export function Brief({ lines, edits, onEdit, onTrace, activeId }: {
                   <button onClick={() => onTrace(l)} title={l.status === 'missing' ? 'Not in the request' : 'Show where this came from'} className="trace text-left text-[13.5px] font-medium text-ink-2 hover:text-ink underline decoration-dotted decoration-ink-4 underline-offset-4">{l.label}</button>
                   <div className="min-w-0">
                     <AutoText aria-label={l.label} value={value} placeholder={l.status === 'confirmed' ? l.text : undefined} onChange={(e) => onEdit(l.decisionId, e.target.value)}
+                      // Leaving a Confirmed line empty, or with the "To be confirmed" placeholder, discards the edit: the client's words
+                      // stand, so the field goes back to them instead of showing text that disagrees with the export.
+                      onBlur={(e) => { const v = e.target.value.trim(); if (l.status === 'confirmed' && (v === '' || v === TBC)) onEdit(l.decisionId, null); }}
                       // An untouched "To be confirmed" is a placeholder, not a value: selecting it on focus means the
                       // first keystroke replaces it instead of landing in the middle of it (tester 1).
                       onFocus={(e) => { if (tbc) e.currentTarget.select(); }}
