@@ -5,7 +5,7 @@
 //
 // What it measures: for each of the six HAND-WRITTEN cached samples (src/samples.ts), the status (Confirmed /
 // Unclear / Missing) the checker settles on when it is fed the model's reply, against the status it settles on
-// when it is fed our hand-written proposal for the same text. The two samples recorded from the real model
+// when it is fed our hand-written proposal for the same text. The three samples recorded from the real model
 // (Hindi, hidden instruction) are left out on purpose: their "expected" side is itself a model reply.
 // It is a small, informal check used to pick a model, NOT a benchmark: six requests, one run each, our own answers.
 // The real evaluation is scripts/eval.ts on the gold sets (samples/gold/).

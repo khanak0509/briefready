@@ -9,8 +9,8 @@
 > BriefReady turns that message into a brief where **every Confirmed point is quoted from the client**, and everything
 > else honestly says **“To be confirmed”**, plus the questions you should have asked.
 
-![BriefReady analysing a client message, start to finish (real model, real time)](docs/demo.gif)
-<sub>A real run on the live site, not a mock-up. [Full-resolution MP4](docs/demo.mp4) (sharper, 3 MB).</sub>
+![BriefReady analysing a client message, start to finish (the live site)](docs/demo.gif)
+<sub>A recording of the live site, not a mock-up. A repeated request is answered from a one-hour cache, so that step is instant. [Full-resolution MP4](docs/demo.mp4) (sharper, 3 MB).</sub>
 
 Built for the **CodeOfDuty Hackathon** (WeCodeCoders), problem statement *BriefReady*, by team **kuchnhipta** from IIT Jodhpur:
 Khanak Khandelwal (leader), Pankaj Parmar and Nayan Patidar.
@@ -22,7 +22,7 @@ Khanak Khandelwal (leader), Pankaj Parmar and Nayan Patidar.
 You do not need to read anything else. Open the link and try these, in order.
 
 1. **Click an underlined phrase** in the sample that is already on screen. Its card in the review lights up. Click a card and the client's words light up. That is the whole idea: *nothing in the brief without a quote.*
-2. Click **Paste your own request**, paste this, press **Analyse**, and wait three to five seconds:
+2. Click **Paste your own request**, paste this, press **Analyse**, and wait about four to six seconds (longer the first time after the site has been idle):
 
    ```
    Hey!! We're launching a juice bar next month. Need a website that really pops, fresh but premium,
@@ -63,7 +63,7 @@ It works on a phone, from the keyboard (⌘K / Ctrl+K opens every action), in En
 
 ## “Why not just paste it into a chatbot?”
 
-Fair question, and we tried. We ran three real client messages through the same model BriefReady uses (`gpt-5.4-mini`), with one plain prompt, and compared.
+Fair question, and we tried. We ran three realistic client messages through the same model BriefReady uses (`gpt-5.4-mini`), with one plain prompt, and compared.
 
 The plain brief was readable, asked good questions, understood “photos nahi hai abhi”, and even listed a family disagreement that **we do not flag yet**. But across the three messages it put **six approximate, relative or hedged statements under “Confirmed”**: “budget is around 60k”, “live by end of January”, “launch date: 10th of next month”. And it cannot show you which words are the client's.
 
@@ -105,8 +105,8 @@ We wrote 40 client messages (clear, vague, negated, Hinglish, with hidden instru
 Things we would rather you hear from us:
 
 - “Exact words” is true **by design**: the checker rejects any Confirmed quote that is not in the client's text, ignoring case, punctuation and spacing. What we measure is whether the *label* is right: about **94%** of what we marked Confirmed was right on the first run (precision 94.0%).
-- The expected answers were drafted with AI help, then checked by two teammates: Pankaj labelled all 130 decisions blind and compared (127 matched his reading), and Nayan, who built the set, reviewed it too. Two labels were corrected where both agreed (both corrections *lowered* the score), one is still contested, and every disagreement is in [`samples/gold/README.md`](samples/gold/README.md). Treat the figures as provisional.
-- The model varies from run to run (the same prompt scored 94.9% and 96.2%), so we treat a change under 2 points as noise. [`samples/gold/PROMPT-LOG.md`](samples/gold/PROMPT-LOG.md) lists every prompt change, including the one that made things **worse** and was reverted.
+- The expected answers were drafted with AI help, then checked by two teammates: Pankaj labelled all 130 decisions blind and compared (127 matched his reading), and Nayan, who built the set, reviewed it too. Two labels were corrected where both agreed (one lowered the score, the other left it unchanged), one is still contested, and every disagreement is in [`samples/gold/README.md`](samples/gold/README.md). Treat the figures as provisional.
+- The model varies from run to run (the same prompt scored 94.9% and 96.2%), so we do not read a small difference between two runs as an improvement. [`samples/gold/PROMPT-LOG.md`](samples/gold/PROMPT-LOG.md) lists every prompt change, including the one that made things **worse** and was reverted.
 - 25 held-out requests and one model is a small sample.
 
 Reproduce it offline: `npx tsx scripts/eval.ts --cached samples/gold/heldout.json` prints the last row (95.4%, 131 decisions). The no-model baseline is `--rules` instead of `--cached`.
@@ -129,7 +129,7 @@ The full list, including what we decided was *not* a bug, is in [`docs/USER-TEST
 
 ```bash
 npm install
-npm test                 # 430+ tests: matching, context rules, values, schema, failover, API, samples, UI
+npm test                 # 460+ tests: matching, context rules, values, schema, failover, API, samples, UI
 npm run typecheck && npm run build
 npm run dev              # http://localhost:5173 (samples and rules-only work with no key)
 ```

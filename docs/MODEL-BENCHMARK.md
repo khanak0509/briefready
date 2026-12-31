@@ -4,7 +4,7 @@
 
 **What it is:** a quick check used to choose the model. For each of the six hand-written samples in `src/samples.ts`
 (96 decisions in total), compare the status the checker settles on when it is fed the model's reply with the status it
-settles on when it is fed our own hand-written proposal for the same text. The two samples recorded from the real model
+settles on when it is fed our own hand-written proposal for the same text. The three samples recorded from the real model
 (Hindi, hidden instruction) are left out, because their "expected" side is itself a model reply.
 
 **What it is not:** a benchmark. Six requests, one run each, and the expected answers are our own. The model also varies

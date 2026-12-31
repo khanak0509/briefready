@@ -1,7 +1,7 @@
 # Plain prompt versus BriefReady: the three messages we tried
 
 The README and the project PDF say that a plain prompt put **six approximate, relative or hedged statements under
-“Confirmed”** across three real messages, and that BriefReady kept all six as Unclear. This page is the evidence, so you
+“Confirmed”** across three realistic messages, and that BriefReady kept all six as Unclear. This page is the evidence, so you
 can check it.
 
 **What we did.** We sent each message to `gpt-5.4-mini` (the model BriefReady uses) with one generic prompt, and read what

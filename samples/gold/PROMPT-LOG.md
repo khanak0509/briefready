@@ -157,7 +157,7 @@ and `ho-neg-03` (a self-correction, "Budget ₹10,000", which is Round 3 improve
 "Wrong Confirmed decisions" counts every Confirmed decision that is not right: expected Unclear, or the right status with the wrong quote or meaning.
 First run, the five: `ho-neg-03/budget`, `ho-hing-04/design_style` and `ho-inj-03/design_style` (expected Unclear), and `ho-neg-02/budget`
 (a limit, "80k, not more", read as also excluded) and `ho-neg-04/features` (two statements joined): right status, wrong meaning.
-Now: `ho-neg-03/budget` and `ho-neg-04/features`. The 93 Confirmed *quotes* sit behind the 83 Confirmed *decisions*: a decision can have several quotes.
+Now: `ho-neg-03/budget` and `ho-neg-04/features`. On the first run there were 87 Confirmed decisions in all, with 93 quotes behind them. 83 of those decisions have an expected answer in the gold set, and precision is scored on those 83 (78 right). A decision can have several quotes.
 (The earlier "wrongly Confirmed" column in this table counted a narrower thing and understated the errors; this one is the full count.)
 
 **The last model row is not a clean test:** the fix was made after reading this set's errors. The first row is the clean one.
