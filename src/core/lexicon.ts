@@ -90,6 +90,8 @@ export const HEDGE_RE = new RegExp(
     'not sure', 'don\'?t think', 'i think', 'i guess', 'maybe', 'perhaps', 'probably', 'might', 'shayad',
     'pata (?:nahi|nhi|nahin)', 'ho sake toh?', 'dekhte hain', 'sochenge', 'don\'?t know', 'not (?:really|fully|100%) sure', 'if possible', 'if it\'?s possible', 'if feasible', 'agar possible', 'not certain',
     'unsure', 'i doubt', 'not decided', 'yet to decide', 'tbd',
+    // a condition is not a decision: "30k, subject to approval", "pending sign-off", "depends on the scope"
+    'subject to', 'pending (?:approval|sign[- ]?off|confirmation)', 'depend(?:s|ing) on', 'provided (?:that|we)', 'once (?:it is |it\'?s )?approved', 'if (?:it is |it\'?s |we get |we are )?approved', 'agar approve',
     // "the logo is basically done" is not "the logo is done" (found while recording the "make it pop" sample)
     '(?:basically|almost|nearly|more or less|pretty much) (?:done|ready|finished|complete|final|sorted)', 'kind of', 'sort of',
     '(?:socha|decide|fix|final|tay|dekha)(?: kiya)? (?:nahi|nhi|nahin)(?: hai)?',
@@ -218,7 +220,7 @@ export const RELATIVE_DATE_RE = new RegExp(
 // "about 6 pages", "around 50k": an approximate number is not a settled one. `about` only counts before a number or a
 // number word, so the page name in "Home, About, Services" is safe (tests/stress.test.ts, '"About" as a page name
 // is not "about 5"').
-export const APPROX_RE = /(?:\babout(?=\s+(?:[\d₹$]|(?:an?|one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|fifty|ek|do|teen|char|paanch|das|dedh)\b))|\baround|\bapprox(?:imately|\.)?|\broughly|\bnearly|\balmost|\bclose to|\bsomewhere (?:around|near|in|between)|\bsomething (?:in|like|around|near)\b|\bballpark|\bin the (?:range|region|ballpark) of\b|\bor so\b|\bke aas[- ]paas\b|\bke kareeb\b|\blagbhag\b|~)/iu;
+export const APPROX_RE = /(?:\babout(?=\s+(?:[\d₹$]|(?:an?|one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|fifty|ek|do|teen|char|paanch|das|dedh)\b))|\baround|\bapprox(?:imately|\.)?|\broughly|\bnearly|\balmost|\bclose to|\bsomewhere (?:around|near|in|between)|\bsomething (?:in|like|around|near)\b|\bballpark|\bin the (?:range|region|ballpark) of\b|\bor so\b|(?<![\p{L}\p{N}])(?:लगभग|करीब|क़रीब|तकरीबन|के आसपास|के आस-पास)(?![\p{L}\p{N}])|\bke aas[- ]paas\b|\bke kareeb\b|\blagbhag\b|~)/iu;
 
 // "photos humare paas nahi hai abhi", "we don't have any photos", "no logo yet": a fact about today, not a decision.
 // The thing is still needed, and the open question is who supplies it. The user-test bug behind it: this exact

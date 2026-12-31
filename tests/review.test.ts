@@ -200,3 +200,20 @@ describe('a long paste never ends on a number, a currency sign or a multiplier',
     expect(clipForAnalysis('a'.repeat(5985) + '\nBudget: 1 lakh 50 thousand', 6000)).not.toMatch(/lakh/);
   });
 });
+
+describe('more wrong-Confirmed cases from the third outside review (controlled proposals, full-input quotes)', () => {
+  const full = (text: string, id: string, kind: 'budget' | 'date' | 'scope' | 'feature', value?: [string, string], polarity?: 'excluded') =>
+    decision(analyze(text, proposal('website', [item('i1', kind, 'confirmed', id, [text], { value: value as never, polarity })])), id).status;
+  it('Devanagari "लगभग" is approximate', () => expect(full('बजट लगभग ₹20,000 है', 'budget', 'budget', ['money', '₹20,000'])).toBe('unclear'));
+  it('"subject to approval" is a condition', () => expect(full('Budget 30k, subject to approval', 'budget', 'budget', ['money', '30k'])).toBe('unclear'));
+  it('"20k or 25k" are alternatives', () => expect(full('Budget 20k or 25k', 'budget', 'budget', ['money', '20k'])).toBe('unclear'));
+  it('"5k per page, 50k total" is not a total', () => expect(full('Budget 5k per page, 50k total', 'budget', 'budget', ['money', '5k'])).toBe('unclear'));
+  it('"5/7 pages" is a range', () => expect(full('We need 5/7 pages', 'page_count', 'scope', ['number', '5'])).toBe('unclear'));
+  it('"10 Jan to 15 Jan" is a window', () => expect(full('Deadline 10 Jan to 15 Jan', 'deadline', 'date', ['date', '10 Jan'])).toBe('unclear'));
+  it('"No AI photos" refuses one kind of image', () => expect(full('No AI photos', 'media_assets', 'feature', undefined, 'excluded')).toBe('unclear'));
+  it('a plain, complete budget is still Confirmed', () => expect(full('Budget ₹25,000', 'budget', 'budget', ['money', '₹25,000'])).toBe('confirmed'));
+  it('rules-only: a correction on the next line, and two dates, stay Unclear', () => {
+    expect(analyze('Need a site.\nBudget: 25k.\nActually make it 30k.', null).decisions.find((d) => d.id === 'budget')?.status).not.toBe('confirmed');
+    expect(analyze('Need a site.\nDeadline: 12 Jan / 18 Jan', null).decisions.find((d) => d.id === 'deadline')?.status).not.toBe('confirmed');
+  });
+});

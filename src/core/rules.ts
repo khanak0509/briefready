@@ -150,12 +150,16 @@ export function ruleScan(source: string, segs: Range[], opts: { numbers: boolean
   const AMOUNT = /^(?:(?:₹|rs\.?|inr|\$|usd)\s*)?\d[\d,]*(?:\.\d+)?\s*(?:k|lakhs?|lacs?|l|crores?|cr|m|million|thousand)?\s*(?:\/-|rupees|rs\.?|inr|usd)?$/i;
   const MONTHS = /\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b/gi;
   const bareAmount = (raw: string) => AMOUNT.test(raw.trim());
-  const bareDate = (raw: string) => raw.replace(MONTHS, '').replace(/\d+(?:st|nd|rd|th)?/gi, '').replace(/\bof\b/gi, '').replace(/[\s,./\-–'’]/g, '') === '';
+  const bareDate = (raw: string) => (raw.match(MONTHS) ?? []).length <= 1 && raw.replace(MONTHS, '').replace(/\d+(?:st|nd|rd|th)?/gi, '').replace(/\bof\b/gi, '').replace(/[\s,./\-–'’]/g, '') === '';
   const allLabelled = [...source.matchAll(LABELLED)];
   const tailAfter = (k: number, ve: number) => {
     const next = allLabelled[k + 1]?.index ?? source.length;
     const nl = source.indexOf('\n', ve);
-    return source.slice(ve, Math.min(next, nl === -1 ? source.length : nl)).replace(/[\s.,;!]/g, '');
+    let end = nl === -1 ? source.length : nl;
+    // a correction on the following line ("Budget: 25k.\nActually make it 30k.") belongs to the same field
+    const following = nl === -1 ? '' : source.slice(nl + 1, source.indexOf('\n', nl + 1) === -1 ? source.length : source.indexOf('\n', nl + 1));
+    if (/^\s*(?:actually|no wait|make it|change|instead|scratch|update|sorry|correction|i mean)/i.test(following)) end = nl + 1 + following.length;
+    return source.slice(ve, Math.min(next, end)).replace(/[\s.,;!]/g, '');
   };
   for (const [k, lm] of allLabelled.entries()) {
     const label = lm[1].toLowerCase();

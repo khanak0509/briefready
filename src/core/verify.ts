@@ -202,7 +202,7 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
   { status = 'unclear'; reasons.push('the client says they do not have this yet, so who provides it is still open'); }
   // "No stock photos please" refuses one kind of image. The client still needs photos, so the decision is open, not "Not needed".
   const mediaClause = (() => { const c = clauseAt(segs, ranges[0].start); return source.slice(Math.min(c.start, ranges[0].start), Math.max(c.end, ranges[ranges.length - 1].end)); })();
-  if (decisionId === 'media_assets' && polarity === 'excluded' && /\b(?:stock|generic|clip ?art|free|template|watermark(?:ed|s)?|low[- ]res\w*|blurry|copyrighted|ai[- ]generated)\b/i.test(mediaClause)) {
+  if (decisionId === 'media_assets' && polarity === 'excluded' && /\b(?:stock|generic|clip ?art|free|template|watermark(?:ed|s)?|low[- ]res\w*|blurry|copyrighted|ai[- ]generated|ai)\b/i.test(mediaClause)) {
     polarity = 'required'; status = 'unclear'; reasons.push('the client refuses one kind of image, not all media: ask who provides the photos');
   }
   if (ctx.soft && status === 'confirmed') { status = 'unclear'; reasons.push(`optional wording: “${ctx.soft}”`); }
@@ -281,10 +281,30 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
     }
   }
 
+  // Two amounts offered as alternatives ("20k or 25k", "20k ya 25k"), or a price per unit ("5k per page, 50k total"), do not
+  // settle the budget: which one is meant is the question (outside review, 31 Dec).
+  if (decisionId === 'budget' && status === 'confirmed') {
+    const AMT = String.raw`(?:[₹$]\s*)?\d[\d,.]*\s*(?:k|lakhs?|lacs?|crores?|cr|l|thousand)?`;
+    if (new RegExp(String.raw`${AMT}\s*(?:or|ya|/|aur ya)\s*${AMT}`, 'iu').test(quoteText) && !/\d\s*\/\s*\d{4}/.test(quoteText)) {
+      status = 'unclear'; reasons.push('two amounts offered as alternatives: ask which one is meant');
+    } else if (/\b(?:per|each|every)\s+(?:page|hour|hr|day|week|month|item|reel|video|post|screen|logo|design|revision|word)\b|\/(?:page|hr|hour|day|month|item)\b/i.test(quoteText)) {
+      status = 'unclear'; reasons.push('a price per unit, not a total: ask for the total budget');
+    }
+  }
+  // A deadline written as a span ("10 Jan to 15 Jan", "10-15 Jan") is a window, not a day.
+  if (decisionId === 'deadline' && status === 'confirmed') {
+    const d = parseDate(quoteText);
+    const MON3 = '(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*';
+    if (d && (d.endDay !== undefined || d.endMonth !== undefined)) { status = 'unclear'; reasons.push('a span of dates, not a single day: ask for the exact day'); }
+    else if (new RegExp(String.raw`\b${MON3}\b[^\n]{0,25}\b(?:to|till|until|or|and|se|tak|ya)\b[^\n]{0,10}\d{1,2}\s*(?:st|nd|rd|th)?\s*${MON3}`, 'i').test(quoteText)
+      || new RegExp(String.raw`\d{1,2}\s*(?:st|nd|rd|th)?\s*${MON3}\s*(?:to|till|until|or|and|se|tak|ya|/)\s*\d{1,2}\s*(?:st|nd|rd|th)?\s*${MON3}`, 'i').test(quoteText)) {
+      status = 'unclear'; reasons.push('two dates, not one: ask which one is meant');
+    }
+  }
   // "5-7 pages": the quote itself is a range even when the model reported only one end as the value.
   const NW = '(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|ek|do|teen|char|paanch|panch|chhe|saat|aath|nau|das)';
   if (['page_count', 'revisions'].includes(decisionId ?? '') && status === 'confirmed'
-      && (new RegExp(`\\b${NW}\\s*(?:-|–|—|to|se|से|ya|या|or|and|और)\\s*${NW}\\b`, 'iu').test(quoteText) || /\bbetween\b/i.test(quoteText))) {
+      && (new RegExp(`\\b${NW}\\s*(?:-|–|—|to|se|से|ya|या|or|and|और)\\s*${NW}\\b`, 'iu').test(quoteText) || /\bbetween\b/i.test(quoteText) || /\d\s*\/\s*\d/.test(quoteText))) {
     status = 'unclear'; reasons.push('a range, not a number yet: the client has not decided');
   }
 
