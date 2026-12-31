@@ -105,7 +105,7 @@ export const NEG_PRE_RE = new RegExp(
   [
     'do\\s?n\'?t(?: really)? (?:need|want|require)', 'dont need', 'do not (?:need|want|require)',
     'does\\s?n\'?t need', 'no need(?: for| of| to)?', 'not (?:needed|required|necessary)',
-    'do(?:n\'?t| not) (?:add|include|build|make|put)', 'avoid', 'leave out', 'bina',
+    'do(?:n\'?t| not) (?:add|include|build|make|put|use|show|keep|give|choose|pick|print|bring)', 'avoid', 'leave out', 'bina',
     'never', 'without', 'skip', 'exclude', 'excluding', 'except', 'no longer', 'not\\s+(?:a|an|the)\\b',
     'won\'?t need', 'we\\s?n\'?t need', 'no\\b(?!\\s*,|\\s+(?:more|less|later|earlier|sooner)\\s+than)', 'not\\b',
   ].map((s) => `(?:\\b${s})`).join('|') + '|(?<![\\p{L}\\p{M}])बिना(?![\\p{L}\\p{M}])', 'iu');

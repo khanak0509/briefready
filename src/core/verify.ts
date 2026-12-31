@@ -216,9 +216,13 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
   // not what they want made. Only a quote that introduces the business AND contains no request word at all is demoted, so a
   // real request in any wording ("Need a 2,000-word article") is never affected.
   if (decisionId === 'deliverable' && status === 'confirmed' && polarity === 'required'
-      && /\b(?:i|we)(?:'ve| have)? (?:started|run|own|opened|founded|launched)\b|\b(?:i|we)(?:'m|'re| am| are) (?:a|an|the)\b|\bmy (?:business|shop|firm|company|startup|clinic|restaurant|store) (?:is|sells|does)\b|\bwe(?:'re| are) (?:in|into)\b/i.test(quoteText)
+      && /\b(?:i|we)(?:'ve| have)? (?:started|run|own|opened|founded|launched)\b|\b(?:i|we) have (?:a|an|my|our)\b|\b(?:i|we)(?:'m|'re| am| are) (?:a|an|the)\b|\bmy (?:business|shop|firm|company|startup|clinic|restaurant|store) (?:is|sells|does)\b|\bwe(?:'re| are) (?:in|into)\b/i.test(quoteText)
       && !/\b(?:need|needs|want|wants|looking for|build|make|create|design|develop|require|wish|chahiye|chahie|banana|banani|banao|banwana|website|site|app|logo|video|reel|poster|online)\b/i.test(quoteText)) {
     status = 'unclear'; reasons.push('the quote introduces the business but does not say what is to be made');
+  }
+  // "Deadline 10 Jan. Actually the deadline is flexible, no hurry" says two things. The date is not firm, so it stays a question.
+  if (decisionId === 'deadline' && status === 'confirmed' && /\b(?:deadline (?:is )?flexible|flexible deadline|no (?:hurry|rush)|not (?:in a hurry|urgent)|take your time|no deadline|whenever (?:you|it)|koi jaldi nahi|jaldi nahi)\b/i.test(source)) {
+    status = 'unclear'; reasons.push('the message also says the deadline is flexible: ask whether the date is firm');
   }
   // A number is not a page name ("20 products" is not a list of pages).
   if (decisionId === 'page_names' && status === 'confirmed' && /^\s*\d/.test(quoteText)) { status = 'unclear'; reasons.push('a number is not a list of pages'); }
@@ -301,7 +305,7 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
         const cutA = afterAll.search(/[.!?;।]\s|\n/);
         const after = cutA === -1 ? afterAll : afterAll.slice(0, cutA);
         const floor = /\b(?:at least|atleast|minimum|min\.?|no less than|not less than|kam se kam|starting (?:from|at))\s*(?:of\s*)?$/i.test(before) || /^\s*(?:or more|and above|\+|minimum)\b/i.test(after) || /\b(?:at least|atleast|minimum|min\.?|no less than|not less than|kam se kam)\b/i.test(quoteText);
-        const ceiling = /\b(?:up ?to|maximum|max\.?|no more than|not more than|at most|under|below|within|upto)\s*(?:of\s*)?$/i.test(before) || /^\s*(?:tak\b|se (?:zyada|jyada) (?:nahi|nhi|nahin|mat)|or less|max(?:imum)?\b|at most|tops\b|zyada se zyada)/i.test(after) || /\b(?:up ?to|maximum|max\.?|no more than|not more than|at most|zyada se zyada)\b/i.test(quoteText);
+        const ceiling = /\b(?:up ?to|maximum|max\.?|no more than|not more than|at most|under|below|within|upto)\s*(?:of\s*)?$/i.test(before) || /^\s*(?:tak\b|se (?:zyada|jyada) (?:nahi|nhi|nahin|mat)|or less|max(?:imum)?\b|at most|tops\b|zyada se zyada)/i.test(after) || /\b(?:up ?to|maximum|max\.?|no more than|not more than|at most|zyada se zyada|tak)\b/i.test(quoteText);
         if (floor && ceiling) { status = 'unclear'; reasons.push('the quote mentions both a minimum and a maximum: ask which one is meant'); }
         else if (floor) value = { ...value, raw: `at least ${value.raw}` };
         else if (ctx.limit || ceiling) value = { ...value, raw: `up to ${value.raw}` };

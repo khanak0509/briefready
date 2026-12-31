@@ -397,3 +397,26 @@ describe('messages sent by friends (31 Dec)', () => {
     expect(reasons).not.toMatch(/contrasts two values|negation/);
   });
 });
+
+describe('the last friend batch (31 Dec)', () => {
+  const run = (text: string, items: ReturnType<typeof item>[], pt: 'website' | 'app' | 'other' = 'website') => analyze(text, proposal(pt, items));
+  it('"dont use any red colour" (no apostrophe) is a restriction on the look', () => {
+    const r = run('wedding photos site. dont use any red colour', [item('i1', 'style', 'confirmed', 'design_style', ['dont use any red colour'], { polarity: 'excluded' })]);
+    expect(r.points[0].polarity).toBe('excluded');
+    expect(r.points[0].reasons.join(' ')).not.toMatch(/no negation was found/);
+  });
+  it('"deadline 10 Jan. Actually deadline is flexible" is not a firm date', () => {
+    const text = 'Need website, 5 pages, 20k budget, deadline 10 Jan. Actually deadline is flexible, no hurry.';
+    expect(decision(run(text, [item('i1', 'date', 'confirmed', 'deadline', ['deadline 10 Jan'], { value: ['date', '10 Jan'] })]), 'deadline').status).toBe('unclear');
+  });
+  it('a firm deadline with nothing soft around it stays Confirmed', () => {
+    expect(decision(run('Need website. Deadline 10 Jan.', [item('i1', 'date', 'confirmed', 'deadline', ['Deadline 10 Jan'], { value: ['date', '10 Jan'] })]), 'deadline').status).toBe('confirmed');
+  });
+  it('"Warna 500 tak" is a ceiling: "up to 500"', () => {
+    const r = run('Logo bana do yaar. Free mein ho jaye toh best. Warna 500 tak.', [item('i1', 'budget', 'confirmed', 'budget', ['500 tak'], { value: ['money', '500'] })], 'other');
+    expect(buildBrief(r).find((l) => l.decisionId === 'budget')!.text).toMatch(/^up to/);
+  });
+  it('"i have a kirana store" is who the client is, not what to build', () => {
+    expect(decision(run('so basically i have a kirana store and my son says i should have a app', [item('i1', 'deliverable', 'confirmed', 'deliverable', ['i have a kirana store'])], 'app'), 'deliverable').status).toBe('unclear');
+  });
+});
