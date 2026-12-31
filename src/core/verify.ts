@@ -202,7 +202,7 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
   { status = 'unclear'; reasons.push('the client says they do not have this yet, so who provides it is still open'); }
   // "No stock photos please" refuses one kind of image. The client still needs photos, so the decision is open, not "Not needed".
   const mediaClause = (() => { const c = clauseAt(segs, ranges[0].start); return source.slice(Math.min(c.start, ranges[0].start), Math.max(c.end, ranges[ranges.length - 1].end)); })();
-  if (decisionId === 'media_assets' && polarity === 'excluded' && /\b(?:stock|generic|clip ?art|free|template|watermark(?:ed|s)?|low[- ]res\w*|blurry|copyrighted|ai[- ]generated|ai)\b/i.test(mediaClause)) {
+  if (decisionId === 'media_assets' && polarity === 'excluded' && /\b(?:stock|generic|clip ?art|free|template|watermark(?:ed|s)?|low[- ]res\w*|blurry|copyrighted|ai[- ]generated|ai)\b/i.test(mediaClause) || /\bno\s+(?!the\b|any\b|all\b|more\b)[a-z]+\s+(?:photos?|images?|pictures?|videos?)\b/i.test(mediaClause)) {
     polarity = 'required'; status = 'unclear'; reasons.push('the client refuses one kind of image, not all media: ask who provides the photos');
   }
   if (ctx.soft && status === 'confirmed') { status = 'unclear'; reasons.push(`optional wording: “${ctx.soft}”`); }

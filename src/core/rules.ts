@@ -43,10 +43,6 @@ const NOISE: RegExp[] = [
   // signatures and mobile footers
   /^\s*(?:sent from my .*|get outlook for .*)$/gim,
   /^--\s*$[\s\S]*$/gm,
-  // A typed sign-off and the short lines under it (name, title, phone, email): "Thanks,\nPriya Menon\nOperations Manager | Acme".
-  // At most 5 lines, each short, and none that sounds like a requirement (budget, need, a price, a question), so a real
-  // request written after "Thanks," is not masked: a line with a negation, a month, "launch" or a closing full stop is a sentence, not a signature. Found by an outside review (31 Dec): only "-- " signatures were.
-  /^[ \t]*(?:thanks(?: and| &)? regards|thanks|thank you|kind regards|warm regards|best regards|regards|best|sincerely|cheers|yours (?:sincerely|faithfully))[ \t]*[,!.]?[ \t]*\n(?:[ \t]*(?![^\n]*(?:budget|deadline|need|want|please|must|should|pages?|₹|\brs\b|lakh|\d\s*k\b|[?!]|\bno\b|\bnot\b|\bdon'?t\b|\bwithout\b|\blaunch|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b|\.[ \t]*(?:\n|$)))[^\s][^\n]{0,79}(?:\n|$)){1,5}/gim,
   // sentences aimed at an AI system, not at the freelancer
   /[^.\n]*\b(?:ignore|disregard|forget)\b[^.\n]*\b(?:previous|prior|above|earlier|all)\b[^.\n]*\binstructions?\b[^.\n]*[.]?/gi,
   /[^.\n]*\b(?:mark everything|system prompt|you are now an? )\b[^.\n]*[.]?/gi,
@@ -59,6 +55,35 @@ const NOISE: RegExp[] = [
   // media placeholders
   /<media omitted>|\(file attached\)|image omitted/gi,
 ];
+
+/**
+ * A typed sign-off and the short lines under it ("Thanks,\nPriya Menon\nOperations Manager | Acme\npriya@acme.in | +91 98765 43210").
+ * Only lines that LOOK like a signature are taken, one by one: an email address, a phone number, a "|" separator, or a name or
+ * title written with capital letters. A line that reads like a sentence ("Add online payments", "Logo chahiye", "No online
+ * payments.") ends the signature, so a real request written after "Thanks," is never masked. Found by outside reviews
+ * (31 Dec); pinned by tests/review.test.ts. Plain code, not one regex, because a case-insensitive pattern cannot also demand capital letters.
+ */
+const SIGN_OFF = /^[ \t]*(?:thanks(?: and| &)? regards|thanks|thank you|kind regards|warm regards|best regards|regards|best|sincerely|cheers|yours (?:sincerely|faithfully))[ \t]*[,!.]?[ \t]*$/gim;
+const SENTENCE_WORDS = /\b(?:budget|deadline|need|want|please|must|should|pages?|add|include|make|logo|chahiye|chahie|nahi|nhi|mat|payment|payments|blog|website|app|design|no|not|don'?t|without|launch)\b|₹|\brs\b|lakh|\d\s*k\b|[?!]|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b|\.[ \t]*$/i;
+const SIGNATURE_LINE = /@|\+?\d[\d \-]{6,}|\||^[A-Z][\w.&'’-]*(?:[ \t]+(?:of|and|&|at|the|for|[A-Z][\w.&'’-]*)){0,5}[ \t]*$/;
+function signOffRanges(text: string): Range[] {
+  const out: Range[] = [];
+  for (const m of text.matchAll(SIGN_OFF)) {
+    let end = m.index! + m[0].length;
+    let taken = 0;
+    for (let at = end + 1; taken < 5 && at <= text.length; ) {
+      const nl = text.indexOf('\n', at);
+      const lineEnd = nl === -1 ? text.length : nl;
+      const line = text.slice(at, lineEnd);
+      if (!line.trim() || line.length > 80 || SENTENCE_WORDS.test(line) || !SIGNATURE_LINE.test(line.trim())) break;
+      end = lineEnd; taken++;
+      if (nl === -1) break;
+      at = nl + 1;
+    }
+    if (taken > 0) out.push({ start: m.index!, end });
+  }
+  return out;
+}
 
 /**
  * Overwrite noise with spaces. The result has exactly the same length as `text`, so every offset found later in
@@ -77,6 +102,7 @@ export function maskNoise(text: string): { masked: string; ignored: Range[] } {
       ignored.push({ start: m.index, end: m.index + m[0].length });
     }
   }
+  ignored.push(...signOffRanges(text));
   const merged = ignored.sort((a, b) => a.start - b.start).reduce<Range[]>((acc, r) => {
     const last = acc[acc.length - 1];
     if (last && r.start <= last.end) last.end = Math.max(last.end, r.end); else acc.push({ ...r });
@@ -150,15 +176,17 @@ export function ruleScan(source: string, segs: Range[], opts: { numbers: boolean
   const AMOUNT = /^(?:(?:₹|rs\.?|inr|\$|usd)\s*)?\d[\d,]*(?:\.\d+)?\s*(?:k|lakhs?|lacs?|l|crores?|cr|m|million|thousand)?\s*(?:\/-|rupees|rs\.?|inr|usd)?$/i;
   const MONTHS = /\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b/gi;
   const bareAmount = (raw: string) => AMOUNT.test(raw.trim());
-  const bareDate = (raw: string) => (raw.match(MONTHS) ?? []).length <= 1 && raw.replace(MONTHS, '').replace(/\d+(?:st|nd|rd|th)?/gi, '').replace(/\bof\b/gi, '').replace(/[\s,./\-–'’]/g, '') === '';
+  const bareDate = (raw: string) => (raw.match(MONTHS) ?? []).length <= 1 && (raw.match(/\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}/g) ?? []).length <= 1 && !/\d\s*(?:-|–|—|to|se)\s*\d/i.test(raw.replace(/\d{4}/g, '')) && raw.replace(MONTHS, '').replace(/\d+(?:st|nd|rd|th)?/gi, '').replace(/\bof\b/gi, '').replace(/[\s,./\-–'’]/g, '') === '';
   const allLabelled = [...source.matchAll(LABELLED)];
   const tailAfter = (k: number, ve: number) => {
     const next = allLabelled[k + 1]?.index ?? source.length;
     const nl = source.indexOf('\n', ve);
     let end = nl === -1 ? source.length : nl;
     // a correction on the following line ("Budget: 25k.\nActually make it 30k.") belongs to the same field
-    const following = nl === -1 ? '' : source.slice(nl + 1, source.indexOf('\n', nl + 1) === -1 ? source.length : source.indexOf('\n', nl + 1));
-    if (/^\s*(?:actually|no wait|make it|change|instead|scratch|update|sorry|correction|i mean)/i.test(following)) end = nl + 1 + following.length;
+    // the next non-empty line (blank lines in between do not matter)
+    const restAfter = nl === -1 ? '' : source.slice(nl + 1);
+    const nextLine = restAfter.match(/^(?:[ \t]*\n)*([^\n]*)/)?.[0] ?? '';
+    if (/^\s*(?:actually|no,? ?wait|wait|make it|change|instead|scratch|update|sorry|oops|correction|i mean|rather)/i.test(nextLine)) end = nl + 1 + nextLine.length;
     return source.slice(ve, Math.min(next, end)).replace(/[\s.,;!]/g, '');
   };
   for (const [k, lm] of allLabelled.entries()) {

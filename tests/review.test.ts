@@ -296,3 +296,29 @@ describe('a range quoted by one end is shown as the whole range', () => {
     expect(shown).toMatch(/15,000.*20,000|15k.*20k/);
   });
 });
+
+describe('the last review: sign-offs, rules-only spans, qualified media refusals', () => {
+  it('requirements after "Thanks," survive in English and Hinglish', () => {
+    for (const text of ['Need a website.\nThanks,\nAdd online payments\nInclude a blog', 'Need a website.\nThanks,\nLogo chahiye\nPayment nahi chahiye'])
+      expect(maskNoise(text).masked).toBe(text);
+  });
+  it('a signature of names, titles and contact lines is still masked', () => {
+    const { masked } = maskNoise('Need a site.\nThanks,\nPriya Menon\nHead of Operations\nAcme Logistics | Mumbai\npriya@acme.in');
+    expect(masked).not.toMatch(/Priya|Operations|Acme|priya@/);
+  });
+  const rules = (text: string, id: string) => analyze(text, null).decisions.find((d) => d.id === id)?.status;
+  it('rules-only: date spans and corrections after a blank line stay Unclear', () => {
+    expect(rules('Need a logo.\nDeadline: 10-15 Jan', 'deadline')).not.toBe('confirmed');
+    expect(rules('Need a logo.\nDeadline: 15/01/2027 - 22/01/2027', 'deadline')).not.toBe('confirmed');
+    expect(rules('Need a site.\nBudget: 25k.\n\nActually make it 30k.', 'budget')).not.toBe('confirmed');
+    expect(rules('Need a site.\nBudget: 25k.\nWait, make it 30k.', 'budget')).not.toBe('confirmed');
+  });
+  it('"No product photos please" refuses one kind of photo, not all media', () => {
+    const r = analyze('Need a site. No product photos please.', proposal('website', [item('i1', 'feature', 'confirmed', 'media_assets', ['No product photos please'], { polarity: 'excluded' })]));
+    expect(decision(r, 'media_assets').status).toBe('unclear');
+  });
+  it('"Stock photos mat lagana" does not offer "Use stock images"', () => {
+    const r = analyze('Need a site. Stock photos mat lagana.', proposal('website', [item('i1', 'feature', 'confirmed', 'media_assets', ['Stock photos mat lagana'], { polarity: 'excluded' })]));
+    expect((buildQuestions(r).find((x) => x.decisionId === 'media_assets')?.options ?? []).join('|')).not.toMatch(/stock/i);
+  });
+});

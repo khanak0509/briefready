@@ -225,7 +225,7 @@ export function buildQuestions(r: AnalysisResult): Question[] {
       }
     }
     // An answer the client already refused is not offered back: "No stock photos please" must not ask "Use stock images?".
-    const refused = (opt: string) => /\bstock\b/i.test(opt) && /\b(?:no|not|without|don'?t|avoid)\b[^.\n]{0,25}\bstock\b|\bstock\b[^.\n]{0,15}\b(?:nahi|not|no)\b/i.test(r.source)
+    const refused = (opt: string) => /\bstock\b/i.test(opt) && /\b(?:no|not|without|don'?t|avoid)\b[^.\n]{0,25}\bstock\b|\bstock\b[^.\n]{0,20}\b(?:nahi|nhi|mat|not|no)\b/i.test(r.source)
       || /\bai\b/i.test(opt) && /\b(?:no|not|without|don'?t|avoid)\b[^.\n]{0,15}\bai\b/i.test(r.source);
     out.push({
       decisionId: d.id, title: def.title, text, options: (d.status === 'unclear' && OWN_VALUE_ONLY.has(d.id) ? [] : d.status === 'unclear' && d.id === 'design_style' ? def.options.filter((o) => !/logo and colou?rs/i.test(o)) : def.options).filter((o) => !refused(o)), priority: def.priority,
