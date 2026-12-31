@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { analyze } from '../src/core/verify';
-import { buildBrief } from '../src/core/compose';
+import { buildBrief, buildQuestions } from '../src/core/compose';
 import { parseDate } from '../src/core/values';
 import { clipForAnalysis } from '../src/core/clip';
 import { maskNoise } from '../src/core/rules';
@@ -226,5 +226,14 @@ describe('a sign-off never swallows the requirements written after it', () => {
   it('a real signature is still masked', () => {
     const { masked } = maskNoise('Need a site.\nRegards,\nRahul Shah\nSales Manager | Acme\nrahul@acme.in | +91 99999 11111');
     expect(masked).not.toMatch(/Rahul|Acme|99999/);
+  });
+});
+
+describe('a question never offers an answer the client already refused', () => {
+  it('"No stock photos please" does not ask "Use stock images"', () => {
+    const r = analyze('Need a site for my bakery. No stock photos please. 5 pages.', proposal('website', [item('i1', 'feature', 'confirmed', 'media_assets', ['No stock photos please'], { polarity: 'excluded' })]));
+    const q = buildQuestions(r).find((x) => x.decisionId === 'media_assets');
+    expect(q).toBeTruthy();
+    expect(q!.options.join(' | ')).not.toMatch(/stock/i);
   });
 });
