@@ -86,7 +86,7 @@ describe('a long paste is cut at a word boundary, never inside a number', () => 
   });
   it('short texts and clean cuts are untouched', () => {
     expect(clipForAnalysis('hello', 6000)).toBe('hello');
-    expect(clipForAnalysis('ab cd', 2)).toBe('ab');
+    expect(clipForAnalysis('First sentence. Second sentence goes on and on', 20)).toBe('First sentence.');
   });
 });
 
@@ -247,4 +247,25 @@ describe('a word about something else in the message never changes the direction
   it('"Deadline 2 Jan tak" is not about the budget', () => expect(shown('Budget ₹30,000. Deadline 2 Jan tak.', '₹30,000', '₹30,000')).toBe('₹30,000'));
   it('but "₹30,000 tak" right after the amount is a ceiling', () => expect(shown('Budget ₹30,000 tak hai', '₹30,000', '₹30,000')).toMatch(/^up to/));
   it('and "at least ₹30,000" is still a floor', () => expect(shown('Budget at least ₹30,000', '₹30,000', '₹30,000')).toMatch(/^at least/));
+});
+
+describe('a long paste is cut only at a line or sentence end, whatever the amount looks like', () => {
+  const cases: [string, string][] = [
+    ['Budget: ₹15 lakh', 'with a space'], ['Budget:₹15 lakh', 'without a space'], ['Budget=₹15 lakh', 'with ='],
+    ['बजट ₹15 लाख है', 'in Hindi'], ['Budget: 1 lakh 50 thousand', 'compound'], ['Budget: fifteen thousand rupees', 'in words'],
+  ];
+  for (const [line, what] of cases)
+    it(`"${line}" (${what}) straddling the limit is dropped whole`, () => {
+      for (const inside of [1, 3, 6, line.length - 2]) { // how many characters of the line fall past the limit
+        const text = 'a'.repeat(6000 - line.length - 1 + inside) + '\n' + line;
+        expect(text.length).toBeGreaterThan(6000);
+        const clipped = clipForAnalysis(text, 6000);
+        expect(clipped.length).toBeLessThanOrEqual(6000);
+        expect(clipped).not.toMatch(/Budget|बजट|₹15|lakh|thousand/);
+      }
+    });
+  it('a request that fits is untouched, and a complete last line is kept when the cut falls after it', () => {
+    const text = 'a'.repeat(5970) + '\nBudget: ₹15 lakh';
+    expect(clipForAnalysis(text, 6000)).toBe(text);
+  });
 });
