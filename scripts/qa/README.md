@@ -5,7 +5,7 @@ submitting (the Round 2 PDF quotes them). They are not in CI, because they need 
 
 ```bash
 npm i --no-save puppeteer-core axe-core        # not project dependencies on purpose
-BRIEFREADY_URL=https://briefready-gilt-nine.vercel.app node scripts/qa/flows.mjs   # 14 interaction checks
+BRIEFREADY_URL=https://briefready-gilt-nine.vercel.app node scripts/qa/flows.mjs   # 13 interaction checks, plus a clipboard read that is skipped when the browser cannot do it
 BRIEFREADY_URL=... node scripts/qa/axe.mjs                                          # accessibility audit (axe-core)
 BRIEFREADY_URL=... node scripts/qa/sweep.mjs                                        # layout at 320, 375, 390, 768, 1024, 1280, 1440 px
 ```
