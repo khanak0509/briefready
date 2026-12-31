@@ -6,6 +6,7 @@ Client messages with the result a careful freelancer would expect, used to measu
 |---|---|---|
 | `dev.json` | 15 | tuning the prompt and finding checker bugs. Fine to look at as often as needed. |
 | `heldout.json` | 25 (5 × clear, vague, negation, hinglish, injection/difficult) | measured **once**, at the end. Frozen: never edited to raise a score. (Two labels were corrected after the review, with both reviewers agreeing; one correction lowered the score and the other left it unchanged. See below.) |
+| `fresh.json` | 25 (5 per category) | written after the held-out set had been inspected, measured **once** on 31 Dec (see `PROMPT-LOG.md`, last section). Labels AI-drafted; human review pending. `fresh-run1.txt` is the saved output of that run. |
 | `proposals-<file>.json` | | the model replies from the last `--live` run, so `--cached` works offline and in CI |
 | `metrics-<file>.json` | | the numbers from the runs reported in `PROMPT-LOG.md` |
 

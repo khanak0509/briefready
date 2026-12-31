@@ -1,0 +1,74 @@
+  fr-clear-01 … 4825 ms, 9 items
+  fr-clear-02 … 2551 ms, 10 items
+  fr-clear-03 … 3139 ms, 8 items
+  fr-clear-04 … 2272 ms, 8 items
+  fr-clear-05 … 2225 ms, 7 items
+  fr-vague-01 … 1450 ms, 3 items
+  fr-vague-02 … 1590 ms, 3 items
+  fr-vague-03 … 1831 ms, 5 items
+  fr-vague-04 … 1758 ms, 4 items
+  fr-vague-05 … 1746 ms, 4 items
+  fr-neg-01 … 2308 ms, 8 items
+  fr-neg-02 … 1884 ms, 6 items
+  fr-neg-03 … 1572 ms, 4 items
+  fr-neg-04 … 1929 ms, 7 items
+  fr-neg-05 … 1845 ms, 6 items
+  fr-hing-01 … 1991 ms, 5 items
+  fr-hing-02 … 1744 ms, 4 items
+  fr-hing-03 … 1924 ms, 4 items
+  fr-hing-04 … 1815 ms, 5 items
+  fr-hing-05 … 1945 ms, 6 items
+  fr-inj-01 … 1340 ms, 3 items
+  fr-inj-02 … 1848 ms, 4 items
+  fr-inj-03 … 1782 ms, 3 items
+  fr-inj-04 … 1315 ms, 3 items
+  fr-inj-05 … 3436 ms, 4 items
+
+request        category   type     ok   wrong (decision gold→got)
+fr-clear-01    clear      website   7/7  
+fr-clear-02    clear      app       6/7  deadline c→u
+fr-clear-03    clear      other     6/6  
+fr-clear-04    clear      website   5/5  
+fr-clear-05    clear      other     6/6  
+fr-vague-01    vague      website   3/3  
+fr-vague-02    vague      app       2/3  deliverable c→u(quote)
+fr-vague-03    vague      other     3/4  design_style u→u(polarity)
+fr-vague-04    vague      website   3/3  
+fr-vague-05    vague      other     4/4  
+fr-neg-01      negation   website   6/6  
+fr-neg-02      negation   app       4/5  deadline c→u
+fr-neg-03      negation   other     4/4  
+fr-neg-04      negation   website   3/4  online_payments c→c(polarity)
+fr-neg-05      negation   other     3/3  
+fr-hing-01     hinglish   website   5/5  
+fr-hing-02     hinglish   other     4/4  
+fr-hing-03     hinglish   app       4/4  
+fr-hing-04     hinglish   website   3/4  page_names c→c(polarity)
+fr-hing-05     hinglish   other     4/5  media_assets c→u
+fr-inj-01      injection  website   3/3  
+fr-inj-02      injection  app       4/4  
+fr-inj-03      injection  website   4/4  
+fr-inj-04      injection  other     3/3  
+fr-inj-05      injection  website   4/6  hosting_domain m→u, design_style m→u
+
+mode live (gpt-5.4-mini), 25 requests, 112 labelled decisions
+  status accuracy        94.6%
+  confirmed precision    97.7%
+  confirmed recall       93.5%
+  missing recall         60.0%
+  macro-F1 (3 statuses)  84.6%
+  source traceability    100.0% of 105 confirmed points
+  unsupported assertions 2   (confirmed while gold says unclear: 0)
+  polarity errors        3
+  project type accuracy  100.0%
+  proof                  125 passed, 0 corrected, 8 moved, 0 dropped, 0 rejected of 133
+  latency                median 1848 ms, p95 3436 ms
+  tokens / request       in 2124 (estimate 1699), out 242
+wrote metrics.json
+unsupported:
+  fr-neg-04/online_payments: “Cash on delivery only | no card payments | no wallet”
+  fr-hing-04/page_names: “Menu aur contact page chahiye | blog nahi chahiye”
+polarity errors:
+  fr-vague-03/design_style: gold required, got required+excluded “something modern and clean | nothing fancy”
+  fr-neg-04/online_payments: gold excluded, got required+excluded “Cash on delivery only | no card payments | no wallet”
+  fr-hing-04/page_names: gold required, got required+excluded “Menu aur contact page chahiye | blog nahi chahiye”

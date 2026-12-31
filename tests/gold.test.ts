@@ -10,9 +10,10 @@ import { fewShot, systemPrompt } from '../src/server/prompt';
 
 const DEV = 'samples/gold/dev.json';
 const HELD = 'samples/gold/heldout.json';
+const FRESH = 'samples/gold/fresh.json';
 
 describe('gold files follow the format', () => {
-  for (const path of [DEV, HELD]) {
+  for (const path of [DEV, HELD, FRESH]) {
     const gold = loadGold(path);
     it(`${path}: ids exist, apply to the project type, quotes appear in the text`, () => {
       expect(validateGold(gold)).toEqual([]);
