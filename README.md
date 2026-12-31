@@ -99,6 +99,7 @@ We wrote 40 client messages (clear, vague, negated, Hinglish, with hidden instru
 | tuned-on set, final | 15 / 78 | 97.4% | 57 of 57 |
 | **held-out, first and only run** | 25 / 130 | **93.8%** (122 of 130) | 93 of 93 |
 | held-out, re-scored after fixing what it exposed* | 25 / 131 | 95.4% (125 of 131) | 92 of 92 |
+| **fresh set, first and only run** (written after the held-out set was inspected; labels AI-drafted, human review pending) | 25 / 112 | **94.6%** (106 of 112), precision 97.7% | 105 of 105 |
 
 \*Not a clean test any more: after reading its mistakes we fixed the checker (twice) and corrected two labels. The first held-out row is the clean one; every step is in [`samples/gold/PROMPT-LOG.md`](samples/gold/PROMPT-LOG.md), and the command below prints the last row.
 
@@ -182,7 +183,7 @@ Who did what, commit by commit: [`CONTRIBUTIONS.md`](CONTRIBUTIONS.md).
 - English, Hinglish and basic Hindi in Devanagari only. One model measured. The first request after the site has been idle can take a few seconds longer.
 - A real quote can still carry a wrong label. The interface makes that quick to spot, and the user decides.
 - A model that files a real quote under the wrong decision (for example "for Instagram" as the target audience) is not caught: the quote is genuine, the label is not. A sweep of 50 new messages found a handful of these; the user decides, and the proof drawer shows the label.
-- Found by outside reviews and **not fixed yet** (each is a Round 3 item): when a phrase appears twice in one message, the first occurrence is used; an instruction-style sentence also hides a real request written in the same sentence; an empty model reply can look like a valid empty result; the benchmark sends the original text while the browser masks noise before the model call; the project-type selector is hidden on small screens; the daily call cap is per server instance, so it is a soft limit; there is no licence file yet.
+- Found by outside reviews and **not fixed yet** (each is a Round 3 item): when a phrase appears twice in one message, the first occurrence is used; an instruction-style sentence also hides a real request written in the same sentence; the benchmark sends the original text while the browser masks noise before the model call; the daily call cap is per server instance, so it is a soft limit; there is no licence file yet.
 - The checker reads amounts and dates from the client's words, but a wrong **displayed** value can only be caught when the model's value disagrees with the quote. The evaluation now checks that too (`valueOk` in `scripts/eval.ts`).
 
 ## What comes next (Round 3)
