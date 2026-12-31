@@ -2,8 +2,6 @@
 
 **Live: [briefready-gilt-nine.vercel.app](https://briefready-gilt-nine.vercel.app)** (no sign-in) · [Project PDF](docs/BriefReady-Round2.pdf)
 
-[![tests](https://github.com/khanak0509/briefready/actions/workflows/test.yml/badge.svg)](https://github.com/khanak0509/briefready/actions/workflows/test.yml)
-
 > Clients write: *“make it pop, budget is flexible, need it ASAP.”*
 > Freelancers read: *“good luck.”*
 >
