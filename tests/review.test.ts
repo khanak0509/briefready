@@ -269,3 +269,13 @@ describe('a long paste is cut only at a line or sentence end, whatever the amoun
     expect(clipForAnalysis(text, 6000)).toBe(text);
   });
 });
+
+describe('Hindi multipliers and compound amounts', () => {
+  const st = (text: string, span: string, raw: string) => decision(analyze(text, proposal('website', [item('i1', 'budget', 'confirmed', 'budget', [span], { value: ['money', raw] })])), 'budget').status;
+  for (const [text, raw] of [['बजट ₹25 लाख है', '₹25'], ['बजट ₹25 हजार है', '₹25'], ['बजट ₹25 करोड़ है', '₹25']])
+    it(`"${text}" with the value "${raw}" is Unclear (the multiplier is part of the amount)`, () => expect(st(text, text, raw)).toBe('unclear'));
+  it('the complete Hindi amount is Confirmed', () => expect(st('बजट ₹25 लाख है', '₹25 लाख', '₹25 लाख')).toBe('confirmed'));
+  for (const [text, span] of [['Budget 1 lakh 50 thousand', '1 lakh'], ['Budget 1 lakh 50 thousand', '50 thousand'], ['Budget 1 crore 50 lakh', '50 lakh']])
+    it(`"${span}" alone out of "${text}" is not accepted`, () => expect(st(text, span, span)).not.toBe('confirmed'));
+  it('the whole compound amount is Confirmed', () => expect(st('Budget 1 lakh 50 thousand', '1 lakh 50 thousand', '1 lakh 50 thousand')).toBe('confirmed'));
+});

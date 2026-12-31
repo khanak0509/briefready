@@ -16,10 +16,10 @@ export interface DateVal { day?: number; month?: number; year?: number; endDay?:
 const MULT: Record<string, number> = {
   k: 1e3, l: 1e5, cr: 1e7, m: 1e6,
   hundred: 1e2, sau: 1e2, thousand: 1e3, hazaar: 1e3, hazar: 1e3, hajaar: 1e3, hajar: 1e3,
-  lac: 1e5, lacs: 1e5, lakh: 1e5, lakhs: 1e5, crore: 1e7, crores: 1e7, million: 1e6,
+  lac: 1e5, lacs: 1e5, lakh: 1e5, lakhs: 1e5, crore: 1e7, crores: 1e7, million: 1e6, 'लाख': 1e5, 'हजार': 1e3, 'हज़ार': 1e3, 'करोड़': 1e7, 'करोड': 1e7,
 };
 // Longest first, so "lakhs" is not read as "lakh" + "s". k, l, cr and m are only valid right after digits (see AMOUNT).
-const LONG_MULT = 'hundred|sau|thousand|hazaar|hazar|hajaar|hajar|lakhs?|lacs?|crores?|million';
+const LONG_MULT = 'hundred|sau|thousand|hazaar|hazar|hajaar|hajar|lakhs?|lacs?|crores?|million|लाख|हजार|हज़ार|करोड़|करोड';
 
 const ONES: Record<string, number> = {
   one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
