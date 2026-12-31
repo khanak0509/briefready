@@ -237,3 +237,14 @@ describe('a question never offers an answer the client already refused', () => {
     expect(q!.options.join(' | ')).not.toMatch(/stock/i);
   });
 });
+
+describe('a word about something else in the message never changes the direction of the budget', () => {
+  const shown = (text: string, span: string, raw: string) => buildBrief(analyze(text, proposal('website', [item('i1', 'budget', 'confirmed', 'budget', [span], { value: ['money', raw] })]))).find((l) => l.decisionId === 'budget')!.text;
+  it('the real held-out message: "tak" belongs to the deadline', () => expect(shown('Budget ₹15,000 hai. 20 January 2027 tak ready chahiye.', '₹15,000', '₹15,000')).toBe('₹15,000'));
+  it('"at least 5 pages" is not about the budget', () => expect(shown('Need at least 5 pages. Budget ₹30,000.', '₹30,000', '₹30,000')).toBe('₹30,000'));
+  it('"within 3 weeks" is not about the budget', () => expect(shown('Budget ₹30,000. Deliver within 3 weeks.', '₹30,000', '₹30,000')).toBe('₹30,000'));
+  it('"Maximum 3 revisions" is not about the budget', () => expect(shown('Budget ₹30,000. Maximum 3 revisions.', '₹30,000', '₹30,000')).toBe('₹30,000'));
+  it('"Deadline 2 Jan tak" is not about the budget', () => expect(shown('Budget ₹30,000. Deadline 2 Jan tak.', '₹30,000', '₹30,000')).toBe('₹30,000'));
+  it('but "₹30,000 tak" right after the amount is a ceiling', () => expect(shown('Budget ₹30,000 tak hai', '₹30,000', '₹30,000')).toMatch(/^up to/));
+  it('and "at least ₹30,000" is still a floor', () => expect(shown('Budget at least ₹30,000', '₹30,000', '₹30,000')).toMatch(/^at least/));
+});

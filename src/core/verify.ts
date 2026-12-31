@@ -271,9 +271,18 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
       // The direction comes from the words AROUND the quote too: the model quotes just "₹30,000" from "at least ₹30,000", and
       // reading only the quote turned a minimum into a maximum (outside review, 31 Dec; tests/review.test.ts).
       if (value.type === 'money' && decisionId === 'budget' && !/^(?:up to|at least)/i.test(value.raw!) && !/[–]/.test(value.raw!)) {
-        const around = source.slice(Math.max(source.lastIndexOf('\n', ranges[0].start) + 1, ranges[0].start - 40), Math.min(ranges[ranges.length - 1].end + 25, (source.indexOf('\n', ranges[ranges.length - 1].end) + 1 || source.length + 1) - 1));
-        const floor = /\b(?:at least|atleast|minimum|min\.?|no less than|not less than|kam se kam|starting (?:from|at))\b/i.test(around);
-        const ceiling = /\b(?:up ?to|maximum|max\.?|no more than|not more than|at most|under|below|within|zyada se zyada|tak)\b/i.test(around);
+        // Only words in the SAME sentence and attached to the amount count: "Budget ₹15,000 hai. 20 January tak ready chahiye" has a
+        // "tak" about the deadline, and "Need at least 5 pages. Budget ₹30,000." has an "at least" about the pages.
+        const qs = ranges[0].start, qe = ranges[ranges.length - 1].end;
+        const lineStart = source.lastIndexOf('\n', qs) + 1;
+        const beforeAll = source.slice(Math.max(lineStart, qs - 40), qs);
+        const cutB = [...beforeAll.matchAll(/[.!?;।]\s/g)].pop();
+        const before = cutB ? beforeAll.slice(cutB.index! + cutB[0].length) : beforeAll;
+        const afterAll = source.slice(qe, qe + 30);
+        const cutA = afterAll.search(/[.!?;।]\s|\n/);
+        const after = cutA === -1 ? afterAll : afterAll.slice(0, cutA);
+        const floor = /\b(?:at least|atleast|minimum|min\.?|no less than|not less than|kam se kam|starting (?:from|at))\s*(?:of\s*)?$/i.test(before) || /^\s*(?:or more|and above|\+|minimum)\b/i.test(after) || /\b(?:at least|atleast|minimum|min\.?|no less than|not less than|kam se kam)\b/i.test(quoteText);
+        const ceiling = /\b(?:up ?to|maximum|max\.?|no more than|not more than|at most|under|below|within|upto)\s*(?:of\s*)?$/i.test(before) || /^\s*(?:tak\b|se (?:zyada|jyada) (?:nahi|nhi|nahin|mat)|or less|max(?:imum)?\b|at most|tops\b|zyada se zyada)/i.test(after) || /\b(?:up ?to|maximum|max\.?|no more than|not more than|at most|zyada se zyada)\b/i.test(quoteText);
         if (floor && ceiling) { status = 'unclear'; reasons.push('the quote mentions both a minimum and a maximum: ask which one is meant'); }
         else if (floor) value = { ...value, raw: `at least ${value.raw}` };
         else if (ctx.limit || ceiling) value = { ...value, raw: `up to ${value.raw}` };
