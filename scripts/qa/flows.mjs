@@ -33,7 +33,8 @@ ok('reset restores the original value', (await page.evaluate(() => document.quer
 await clickText('Copy for WhatsApp'); await sleep(500);
 // strict: a "Copy failed" toast is a failure, and the clipboard must hold the WhatsApp message
 ok('copy succeeds and says so', await page.evaluate(() => /copied/i.test(document.body.innerText) && !/Copy failed/.test(document.body.innerText)));
-ok('the clipboard holds the questions message', await page.evaluate(async () => { try { return /^Hi/.test(await navigator.clipboard.readText()); } catch { return null; } }) !== false);
+const clip = await page.evaluate(async () => { try { return /^Hi/.test(await navigator.clipboard.readText()); } catch { return null; } });
+if (clip === null) console.log('  SKIP the clipboard cannot be read in this browser session (the toast above is the only evidence)'); else ok('the clipboard holds the questions message', clip);
 // keep local
 await clickText('Edit'); await sleep(200);
 await page.evaluate(() => [...document.querySelectorAll('label')].find((l) => /Keep in my browser/.test(l.textContent))?.querySelector('input')?.click());
