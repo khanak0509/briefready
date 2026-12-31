@@ -222,8 +222,8 @@ export function parseDate(raw: string): DateVal | null {
     return valid({ day: +m[1], month: monthNo(m[2]), endDay: +m[3], endMonth: monthNo(m[4]), year: yearOf(m[5], m[6], m[7]) });
   if ((m = find(`\\b${DAY}${TO}${DAY}\\s*(?:of\\s+)?${MONTH}${YEAR}`)))
     return valid({ day: +m[1], endDay: +m[2], month: monthNo(m[3]), year: yearOf(m[4], m[5], m[6]) });
-  if ((m = find(`\\b${MONTH}\\s+${DAY}${TO}${DAY}\\b${NOT_COUNT}`)))
-    return valid({ day: +m[2], endDay: +m[3], month: monthNo(m[1]) });
+  if ((m = find(`\\b${MONTH}\\s+${DAY}${TO}${DAY}\\b${NOT_COUNT}${YEAR}`)))
+    return valid({ day: +m[2], endDay: +m[3], month: monthNo(m[1]), year: yearOf(m[4], m[5], m[6]) });
 
   // "15th of Jan", "15 Jan'27"
   if ((m = find(`\\b${DAY}\\s*(?:of\\s+)?${MONTH}${YEAR}`)))

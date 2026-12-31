@@ -132,9 +132,11 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
   // "Has a number" comes from the quote too: a model that leaves the value empty (or calls "10k nahi 12k hai" an exclusion)
   // must not get a plain amount, date or page count past the checks below. Found by an outside review (31 Dec), pinned by
   // tests/review.test.ts.
+  // Written-out numbers count as numbers too ("around one lakh", "ek lakh nahi do lakh hai").
+  const NUMWORD_RE = /\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|fifty|hundred|thousand|lakhs?|lacs?|crores?|hazaa?r|ek|do|teen|char|paanch|panch|chhe|saat|aath|nau|das|dus|sau)\b/i;
   const quoteText = source.slice(ranges[0].start, ranges[ranges.length - 1].end);
   const numericDecision = ['budget', 'deadline', 'page_count', 'revisions'].includes(decisionId ?? '') || item.kind === 'budget' || item.kind === 'date';
-  const hasNumeric = (!!value && ['money', 'date', 'number', 'duration'].includes(value.type)) || (numericDecision && /[\d०-९]/.test(quoteText));
+  const hasNumeric = (!!value && ['money', 'date', 'number', 'duration'].includes(value.type)) || (numericDecision && (/[\d०-९]/.test(quoteText) || NUMWORD_RE.test(quoteText)));
 
   // A price or date that belongs to the past or to someone else is not a current requirement: "my last developer
   // charged ₹40,000". Dropped, not Unclear, so it is never asked about or shown as the budget (tests/bakery.test.ts,
@@ -193,7 +195,8 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
   if (ctx.lacks && status === 'confirmed' && polarity === 'required' && ['media_assets', 'content_text', 'hosting_domain', 'features', 'backend_data'].includes(decisionId ?? ''))
   { status = 'unclear'; reasons.push('the client says they do not have this yet, so who provides it is still open'); }
   // "No stock photos please" refuses one kind of image. The client still needs photos, so the decision is open, not "Not needed".
-  if (decisionId === 'media_assets' && polarity === 'excluded' && /\b(?:stock|generic|clip ?art|free|template|ai[- ]generated)\b/i.test(quoteText)) {
+  const mediaClause = (() => { const c = clauseAt(segs, ranges[0].start); return source.slice(Math.min(c.start, ranges[0].start), Math.max(c.end, ranges[ranges.length - 1].end)); })();
+  if (decisionId === 'media_assets' && polarity === 'excluded' && /\b(?:stock|generic|clip ?art|free|template|watermark(?:ed|s)?|low[- ]res\w*|blurry|copyrighted|ai[- ]generated)\b/i.test(mediaClause)) {
     polarity = 'required'; status = 'unclear'; reasons.push('the client refuses one kind of image, not all media: ask who provides the photos');
   }
   if (ctx.soft && status === 'confirmed') { status = 'unclear'; reasons.push(`optional wording: “${ctx.soft}”`); }
@@ -267,13 +270,15 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
   }
 
   // "5-7 pages": the quote itself is a range even when the model reported only one end as the value.
-  if (['page_count', 'revisions'].includes(decisionId ?? '') && status === 'confirmed' && /\d\s*(?:-|–|—|to|se|ya|or)\s*\d/i.test(quoteText)) {
+  const NW = '(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|ek|do|teen|char|paanch|panch|chhe|saat|aath|nau|das)';
+  if (['page_count', 'revisions'].includes(decisionId ?? '') && status === 'confirmed'
+      && (new RegExp(`\\b${NW}\\s*(?:-|–|—|to|se|से|ya|या|or|and|और)\\s*${NW}\\b`, 'iu').test(quoteText) || /\bbetween\b/i.test(quoteText))) {
     status = 'unclear'; reasons.push('a range, not a number yet: the client has not decided');
   }
 
   // "5 feb ko dukaan khul rahi hai" is the day a shop opens. It may well be when the logo is due, but the client did not
   // say so: Unclear, and ask. Words like "by", "before", "tak", "chahiye" or "deadline" in the same clause make it a deadline.
-  if (decisionId === 'deadline' && value?.type === 'date' && status === 'confirmed') {
+  if (decisionId === 'deadline' && (value?.type === 'date' || !value) && status === 'confirmed') {
     const c = clauseAt(segs, ranges[0].start);
     const clause = source.slice(Math.min(c.start, ranges[0].start), Math.max(c.end, ranges[ranges.length - 1].end));
     if (EVENT_RE.test(clause) && !DEADLINE_MARK_RE.test(clause)) {

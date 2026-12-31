@@ -186,12 +186,16 @@ export const PAST_RE = new RegExp(
     'previous(?:ly)?', 'used to', 'was charged', 'had charged', 'charged', 'quoted', 'quote[sd]?',
     'another (?:agency|developer|freelancer|vendor|company)', 'other (?:agency|developer|freelancer|vendor|company)',
     'competitors?', 'my friend', 'they (?:charged|quoted)', 'purane', 'pichle',
+    'my (?:cousin|brother|sister|neighbou?r|colleague|relative|uncle|aunt)', 'paid', 'spent', 'cost(?:s|ed)? (?:me|him|her|them|us)',
     'ex[- ](?:developer|dev|agency|vendor|designer|freelancer)', '(?:old|earlier) (?:developer|dev|agency|vendor|designer|freelancer)',
     // Hinglish: "pehle wale developer ne", "mere bhai ne", "agency ne bola tha", "usne 50k manga"
     '(?<!sabse )pehle(?! (?:design|phase|page|version|logo|website|app|android|ios)\\b)',
     '(?:agency|developer|dev|vendor|designer|freelancer|company)(?: wal[ei])? ne',
     'mere (?:\\w+ )?(?:bhai|dost|friend|cousin|chacha|papa) ne', '(?:us|un|unho)ne',
   ].map((s) => `\\b${s}\\b`).join('|'), 'iu');
+
+// Cues AFTER the amount: "₹40,000 was the fee on my last project", "40k, that is what we paid last year".
+export const PAST_POST_RE = /\b(?:(?:was|were) (?:the |our |my )?(?:fee|price|cost|charge|quote|budget)|on my (?:last|previous|old|earlier)|for my (?:last|previous|old|earlier)|we paid|i paid)\b/iu;
 
 // A correction cue marks a later statement that replaces an earlier one.
 // "make it" only counts before a new value ("make it 30k"); "make it modern" replaces nothing.

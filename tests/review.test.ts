@@ -109,3 +109,31 @@ describe('a typed sign-off is masked, a real request after "Thanks," is not', ()
     expect(maskNoise(text).masked).toBe(text);
   });
 });
+
+describe('more wrong-Confirmed cases from the outside review (controlled proposals)', () => {
+  const st = (text: string, pt: 'website' | 'other', it: ReturnType<typeof item>, id: string) => decision(analyze(text, proposal(pt, [it])), id).status;
+  it('written-out amounts count: "around one lakh" and "ek lakh nahi do lakh hai" are Unclear', () => {
+    expect(st('Budget around one lakh', 'website', item('i', 'budget', 'confirmed', 'budget', ['Budget around one lakh']), 'budget')).toBe('unclear');
+    expect(st('Budget ek lakh nahi do lakh hai', 'website', item('i', 'budget', 'confirmed', 'budget', ['Budget ek lakh nahi do lakh hai'], { polarity: 'excluded' }), 'budget')).toBe('unclear');
+  });
+  it('ranges in other words are ranges: "between 5 and 7", "5 से 7", "two or three"', () => {
+    expect(st('We need between 5 and 7 pages', 'website', item('i', 'scope', 'confirmed', 'page_count', ['between 5 and 7 pages'], { value: ['number', '5'] }), 'page_count')).toBe('unclear');
+    expect(st('हमें 5 से 7 पेज चाहिए', 'website', item('i', 'scope', 'confirmed', 'page_count', ['5 से 7 पेज'], { value: ['number', '5'] }), 'page_count')).toBe('unclear');
+    expect(st('We want two or three revisions', 'other', item('i', 'scope', 'confirmed', 'revisions', ['two or three revisions'], { value: ['number', 'two'] }), 'revisions')).toBe('unclear');
+  });
+  it('a date range keeps its year, so Feb 28-29 2027 is not a date', () => {
+    expect(parseDate('Feb 28-29 2027')).toBeNull();
+    expect(parseDate('Feb 27-28 2027')).not.toBeNull();
+  });
+  it('"Shop opens 15 March" is an event date even when the model sends no value', () => {
+    expect(st('Shop opens 15 March', 'other', item('i', 'date', 'confirmed', 'deadline', ['Shop opens 15 March']), 'deadline')).toBe('unclear');
+  });
+  it('someone else\'s price and a past project\'s price are dropped, but "same as last time" still keeps its amount', () => {
+    expect(st('My cousin paid 40k for his site', 'website', item('i', 'budget', 'confirmed', 'budget', ['My cousin paid 40k for his site'], { value: ['money', '40k'] }), 'budget')).toBe('missing');
+    expect(st('₹40,000 was the fee on my last project', 'website', item('i', 'budget', 'confirmed', 'budget', ['₹40,000 was the fee on my last project'], { value: ['money', '₹40,000'] }), 'budget')).toBe('missing');
+  });
+  it('refusing watermarked photos, or stock photos with a short span, leaves the photos decision open', () => {
+    expect(st('No watermarked photos', 'website', item('i', 'feature', 'confirmed', 'media_assets', ['No watermarked photos'], { polarity: 'excluded' }), 'media_assets')).toBe('unclear');
+    expect(st('No stock photos please', 'website', item('i', 'feature', 'confirmed', 'media_assets', ['photos'], { polarity: 'excluded' }), 'media_assets')).toBe('unclear');
+  });
+});

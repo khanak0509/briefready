@@ -8,7 +8,7 @@
 import { clauseAt } from './clauses';
 import {
   APPROX_RE, CORRECTION_RE, HEDGE_RE, LACKS_RE, LIMIT_POST_RE, LIMIT_RE, NEED_POST_RE, NEG_IGNORE_RE, NEG_INSIDE_RE, NEG_POST_RE,
-  NEG_PRE_RE, NEG_STOP_RE, PAST_RE, PAST_STOP_RE, SOFT_RE, SOFT_STOP_RE, VAGUE,
+  NEG_PRE_RE, NEG_STOP_RE, PAST_POST_RE, PAST_RE, PAST_STOP_RE, SOFT_RE, SOFT_STOP_RE, VAGUE,
   type VagueEntry,
 } from './lexicon';
 import type { Range } from './types';
@@ -143,7 +143,7 @@ export function analyzeContext(source: string, segs: Range[], ranges: Range[]): 
   // PAST_STOP_RE ends the reach at ", I" / ", my budget": "Agency quoted 60k, I can do 30k" drops only the 60k
   // (tests/edge.test.ts, 'another agency quoted 60k, I can do 30k: only the 60k is dropped').
   const amountAt = inside.search(/[\d₹$]/);
-  const pastM = (afterStop(pre, PAST_STOP_RE) + inside.slice(0, Math.max(0, amountAt))).match(PAST_RE);
+  const pastM = (afterStop(pre, PAST_STOP_RE) + inside.slice(0, Math.max(0, amountAt))).match(PAST_RE) ?? (inside.slice(Math.max(0, amountAt)) + ' ' + firstWords(post, 10)).match(PAST_POST_RE);
 
   // "about" before the quote, or "or so" / "lagbhag" right after it. APPROX_RE only fires on "about" before a number,
   // so the page name "About" does not count (tests/stress.test.ts, '"About" as a page name is not "about 5"').
