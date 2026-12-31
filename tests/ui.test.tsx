@@ -140,6 +140,16 @@ describe('editing and copying', () => {
     expect(md).not.toMatch(/\[x\] Number of pages: 5-page/);
   });
 
+  it('does not copy the previous request\'s brief after the text was changed', async () => {
+    // Outside review, 31 Dec: edit the request, skip Analyse, press Copy: the old brief was copied.
+    render(<App />);
+    openEditor();
+    fireEvent.change(textarea(), { target: { value: 'A completely different request. Budget: 99k' } });
+    fireEvent.click(screen.getAllByRole('button', { name: /copy brief/i })[0]);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(navigator.clipboard.writeText).not.toHaveBeenCalled();
+  });
+
   it('copies the WhatsApp message', async () => {
     render(<App />);
     fireEvent.click(screen.getAllByRole('button', { name: /copy for whatsapp/i })[0]);

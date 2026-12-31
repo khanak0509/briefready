@@ -267,6 +267,7 @@ export default function App() {
   // picks which decision checklist applies. Edits stay: it is still the same request. Uses analysedText, not `text`, so
   // unsaved typing in the editor is not analysed by accident.
   const changeType = (v: ProjectType | 'auto') => {
+    if (loading) return; // a pending model reply would overwrite this choice (outside review, 31 Dec)
     setTypeSel(v);
     setResult(analyze(clipForAnalysis(analysedText, MAX), proposal, { projectType: v === 'auto' ? undefined : v }));
   };
@@ -331,7 +332,14 @@ export default function App() {
     return { ...c, text: `${l.label}: ${edits[c.decisionId].trim()}`, done: checks[c.decisionId] ?? true };
   });
   const md = briefMarkdown(result, finalLines, checklistOut);
+  // The brief on screen belongs to the text that was analysed. After the text is edited and before Analyse is pressed, a copy,
+  // download or print would hand over the PREVIOUS request's brief (outside review, 31 Dec), so they ask for Analyse first.
+  const stale = dirty && !!analysedText;
+  const staleToast = () => toast.error('The text changed. Press Analyse first, so the brief matches the request.');
+  const safeDownload = (value: string) => { if (stale) staleToast(); else download('project-brief.md', value); };
+  const safePrint = () => { if (stale) staleToast(); else window.print(); };
   const copy = async (label: string, value: string) => {
+    if (stale) { staleToast(); return; }
     if (await copyText(value)) toast.success(label === 'Brief' ? 'Brief copied' : `${label} copied. Your move.`); else toast.error('Copy failed. Select the text and copy it manually.');
   };
 
@@ -358,7 +366,7 @@ export default function App() {
     { id: 'wa', group: 'Copy', label: 'Copy questions for WhatsApp', icon: <MessageSquareText size={15} />, run: () => void copy('WhatsApp message', wa) },
     { id: 'em', group: 'Copy', label: 'Copy questions as email', icon: <Mail size={15} />, run: () => void copy('Email', em) },
     { id: 'md', group: 'Copy', label: 'Copy brief (Markdown)', icon: <ClipboardCopy size={15} />, run: () => void copy('Brief', md) },
-    { id: 'dl', group: 'Copy', label: 'Download brief (.md)', icon: <Download size={15} />, run: () => download('project-brief.md', md) },
+    { id: 'dl', group: 'Copy', label: 'Download brief (.md)', icon: <Download size={15} />, run: () => safeDownload(md) },
     { id: 'proof', group: 'Help', label: 'How was this checked? (Proof view)', icon: <ShieldCheck size={15} />, run: () => setProofOpen(true) },
     { id: 'how', group: 'Help', label: 'How it works', icon: <HelpCircle size={15} />, run: () => setHowOpen(true) },
     { id: 'team', group: 'Help', label: 'About the team', icon: <Info size={15} />, run: () => setTeam('modal') },
@@ -437,7 +445,7 @@ export default function App() {
                     <div className="ml-auto flex items-center gap-2">
                       <label className={cn('hidden sm:flex items-center gap-1.5 text-[12.5px] text-ink-3', fresh && 'sm:hidden')}>
                         Type
-                        <select aria-label="Project type" value={typeSel} onChange={(e) => changeType(e.target.value as ProjectType | 'auto')}
+                        <select aria-label="Project type" value={typeSel} disabled={loading} onChange={(e) => changeType(e.target.value as ProjectType | 'auto')}
                           className="h-7 rounded-md border border-line bg-canvas px-1.5 text-[13px] text-ink">
                           <option value="auto">Auto ({TYPE_LABEL[result.projectType]})</option>
                           <option value="website">Website</option><option value="app">App</option><option value="other">Other</option>
@@ -548,7 +556,7 @@ export default function App() {
                       <Button icon={<Mail size={14} />} onClick={() => void copy('Email', em)}>Email</Button>
                       <Button icon={<ClipboardCopy size={14} />} onClick={() => void copy('Brief', md)}>Brief</Button>
                     </div>
-                    <Button variant="ghost" className="w-full" icon={<Download size={14} />} onClick={() => download('project-brief.md', md)}>Download .md</Button>
+                    <Button variant="ghost" className="w-full" icon={<Download size={14} />} onClick={() => safeDownload(md)}>Download .md</Button>
                     <p className="text-[12px] text-ink-4">{chosen.length} question{chosen.length === 1 ? '' : 's'} selected{chosen.length > MESSAGE_QUESTION_CAP ? `; the message holds the ${MESSAGE_QUESTION_CAP} most important` : ''}. Nothing is sent automatically.</p>
                   </Card>
                     </>
@@ -595,8 +603,8 @@ export default function App() {
                         <SectionTitle action={
                           <span className="flex items-center gap-1.5">
                             <span className="hidden md:inline text-[12px] text-ink-4 mr-1">Built only from verified quotes. Edit any line.</span>
-                            <Button size="sm" icon={<Download size={13} />} onClick={() => { download('project-brief.md', md); toast.success('Brief downloaded as project-brief.md'); }}>Download</Button>
-                            <Button size="sm" icon={<Printer size={13} />} onClick={() => window.print()}>Print / PDF</Button>
+                            <Button size="sm" icon={<Download size={13} />} onClick={() => { if (stale) { staleToast(); return; } download('project-brief.md', md); toast.success('Brief downloaded as project-brief.md'); }}>Download</Button>
+                            <Button size="sm" icon={<Printer size={13} />} onClick={safePrint}>Print / PDF</Button>
                           </span>}>Brief and checklist</SectionTitle>
                         <Card className="overflow-hidden">
                           <Brief lines={lines} edits={edits} activeId={activeDecision}
