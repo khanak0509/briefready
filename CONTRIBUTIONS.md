@@ -1,7 +1,7 @@
 # Who did what
 
 Team **kuchnhipta**, IIT Jodhpur. Everything below can be checked in the history: `git log --author="<name>" --stat`.
-All three of us worked with an AI coding assistant (Claude Code), and we used Google Gemini for background research while planning. We say so openly (see the README). We chose the work, reviewed the results and are each ready to explain and demo our own part.
+All three of us worked with an AI coding assistant (Claude Code), and we used Google Gemini for background research while planning and to help us find the two outside reviewers (who then tested BriefReady and wrote their own feedback). We say so openly (see the README). We chose the work, reviewed the results and are each ready to explain and demo our own part.
 
 ## Khanak Khandelwal (team leader)
 More than 100 commits. Owns the whole product shell and the pipeline that joins the parts.

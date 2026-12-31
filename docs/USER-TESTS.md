@@ -1,6 +1,6 @@
 # User tests
 
-Two people outside the team (a freelancer and a student) try BriefReady on the live link with **no help from us**.
+Two people outside the team (a freelancer and a student) try BriefReady on the live link with **no help from us**. We used Google Gemini to help us find them; they then tested the product themselves and wrote their own feedback.
 Results are written here, including what went wrong. Status: **both testers done on 30 Dec 2026 (a BTech student and a freelance designer); a third test is welcome.**
 
 ## The count behind "23 problems"
