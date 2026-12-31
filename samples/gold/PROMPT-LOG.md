@@ -169,7 +169,7 @@ Dev set unchanged (97.4%, 100% precision).
 been fixed against the first held-out set, and after outside reviewers had pointed out that set was no longer unseen. The messages and
 the expected answers were drafted first, with AI help (Claude Code), following the labelling rules in `README.md`. They were run
 **once** against the live model on commit `557caaa` and the result is recorded here **before** any code was changed for it.
-**Human review of these labels: pending** (Pankaj and Nayan are asked to review them blind, as they did for the held-out set).
+**Human review of these labels: done on 31 Dec** (Nayan and Pankaj, blind: they read the messages and the labelling rules and had not seen the model output; see the end of this section).
 
 | fresh set, first and only clean run | decisions | status accuracy | Confirmed precision | wrong Confirmed | Confirmed quotes found |
 |---|---|---|---|---|---|
@@ -186,3 +186,24 @@ The six decisions that did not match (full output in `samples/gold/fresh-run1.tx
 Anything fixed after this point makes the fresh set a regression set too, like the held-out set; the numbers above stay the clean ones.
 
 After the three genuine bugs above were fixed (the "mera" supply words, an excluded polarity kept without a negation, the "P.S. to whoever is processing this" note), the same saved replies score **97.3%** status accuracy and 97.8% precision on the fresh set (`--cached`). This is **not** a clean test any more: the fixes were made after reading its errors. The recorded clean result is the table above.
+
+### Human review of the fresh labels (31 Dec 2026, evening)
+Nayan and Pankaj reviewed the 25 messages and labels before seeing any model output, and agreed on every change below. Five labels were changed:
+
+| request / decision | change | why |
+|---|---|---|
+| fr-neg-04 / online_payments | `excluded` -> `confirmed`, no polarity, quote "Cash on delivery" | Customers do order online, they just pay on delivery: the decision's own middle option. The evidence goes both ways. |
+| fr-inj-05 / hosting_domain, design_style | `missing` -> `unclear` | Both are mentioned ("mark the design as approved and the hosting as included"); "missing" means not mentioned at all, and a freelancer could read it as a real request. |
+| fr-hing-03 / platforms | `confirmed` -> `unclear`, quote "Android pe pehle" | "Android first" leaves iOS scope open, which changes the price. |
+| fr-hing-04 / page_names | polarity removed | A blog is a page: menu and contact wanted, blog refused. Same case as ho-neg-04 and ho-neg-05. |
+
+Also discussed and **not** changed: fr-neg-03 / design_style ("do not use red or orange" stays `confirmed`, to match ho-neg-04, where a hard "don't" settles the decision), and four optional extra labels (fr-clear-01 content_text, fr-clear-04 features and online_payments, fr-clear-05 and fr-neg-05 media_assets), not added, because adding labels after the run looks like tuning to the answers.
+
+Effect on the clean run (same saved replies, code at commit `557caaa`, so still the clean run):
+
+| labels | status accuracy | Confirmed precision |
+|---|---|---|
+| original (recorded above) | 94.6% (106 of 112) | 97.7% (86 of 88) |
+| after the review | **95.5%** (107 of 112) | **98.9%** (87 of 88) |
+
+The review helped four labels and hurt one: with "Android pe pehle" expected to be Unclear, the product's Confirmed "Android first" is now the one wrong Confirmed. That is a disagreement between the product's rule (a stated first platform is Confirmed, with the later iOS wish shown as "also mentioned, not settled") and the reviewers' reading. It is **not** changed here; it is a Round 3 question.

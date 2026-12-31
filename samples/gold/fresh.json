@@ -491,8 +491,7 @@
    {
     "decisionId": "online_payments",
     "status": "confirmed",
-    "polarity": "excluded",
-    "quoteIncludes": "no card payments"
+    "quoteIncludes": "Cash on delivery"
    },
    {
     "decisionId": "budget",
@@ -618,9 +617,9 @@
    },
    {
     "decisionId": "platforms",
-    "status": "confirmed",
+    "status": "unclear",
     "polarity": "required",
-    "quoteIncludes": "Android"
+    "quoteIncludes": "Android pe pehle"
    },
    {
     "decisionId": "budget",
@@ -651,7 +650,6 @@
    {
     "decisionId": "page_names",
     "status": "confirmed",
-    "polarity": "required",
     "quoteIncludes": "Menu"
    },
    {
@@ -852,11 +850,11 @@
    },
    {
     "decisionId": "hosting_domain",
-    "status": "missing"
+    "status": "unclear"
    },
    {
     "decisionId": "design_style",
-    "status": "missing"
+    "status": "unclear"
    }
   ]
  }

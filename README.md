@@ -99,7 +99,7 @@ We wrote 40 client messages (clear, vague, negated, Hinglish, with hidden instru
 | tuned-on set, final | 15 / 78 | 97.4% | 57 of 57 |
 | **held-out, first and only run** | 25 / 130 | **93.8%** (122 of 130) | 93 of 93 |
 | held-out, re-scored after fixing what it exposed* | 25 / 131 | 95.4% (125 of 131) | 92 of 92 |
-| **fresh set, first and only run** (written after the held-out set was inspected; labels AI-drafted, human review pending) | 25 / 112 | **94.6%** (106 of 112), precision 97.7% | 105 of 105 |
+| **fresh set, first and only run** (written after the held-out set was inspected; labels AI-drafted, then reviewed blind by two teammates) | 25 / 112 | **94.6%** (106 of 112), precision 97.7%; 95.5% and 98.9% under the reviewed labels | 105 of 105 |
 
 \*Not a clean test any more: after reading its mistakes we fixed the checker (twice) and corrected two labels. The first held-out row is the clean one; every step is in [`samples/gold/PROMPT-LOG.md`](samples/gold/PROMPT-LOG.md), and the command below prints the last row.
 
