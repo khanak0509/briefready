@@ -143,6 +143,9 @@ export default function App() {
    * result replaces it when it arrives. Only the latest call may write to state, see the abortRef checks below.
    */
   const run = useCallback(async () => {
+    // Over the limit the request is refused, not trimmed: a cut can land between a number and its unit (three outside
+    // reviews found three ways), and a wrong amount is worse than asking the user to shorten the text.
+    if (text.length > MAX) { toast.error(`Too long to analyse safely: ${(text.length - MAX).toLocaleString()} characters over the ${MAX.toLocaleString()} limit. Shorten it or split it into two requests.`); return; }
     const t = clipForAnalysis(text, MAX);
     if (t.trim().length < 3) { setBanner({ kind: 'warn', msg: 'Paste a client request first (a few words at least).' }); return; }
     abortRef.current?.abort();
@@ -471,7 +474,7 @@ export default function App() {
                         placeholder="Example: “Need a modern website for my shop, quickly. Budget is flexible.”" />
                       {text.length > MAX && (
                         <p role="alert" className="rounded-lg border border-yellow-line bg-yellow-bg px-3 py-2 text-[12.5px] text-yellow">
-                          The last {(text.length - clipForAnalysis(text, MAX).length).toLocaleString()} characters will <b>not</b> be read. Anything written there, such as a budget or a deadline, will show as Missing. Shorten the text or split it.
+                          This is {(text.length - MAX).toLocaleString()} characters over the limit, so it cannot be analysed safely as it is: a cut could split a budget or a date. Shorten the text or split it into two requests, then press Analyse.
                         </p>
                       )}
                       <div className="flex items-center gap-3 flex-wrap">
@@ -697,7 +700,7 @@ export default function App() {
           </Card>
           <Card className="p-3 text-[13px] text-ink-2 space-y-2">
             <div className="font-medium text-ink">Measured, not just claimed</div>
-            <p>We wrote 40 client messages (clear, vague, negated, Hinglish, with hidden instructions) and the answers a careful freelancer would expect. 15 were used to tune the prompt; 25 were kept back and run once.</p>
+            <p>We wrote 40 client messages (clear, vague, negated, Hinglish, with hidden instructions) and the answers a careful freelancer would expect. 15 were used to tune the prompt; 25 were kept back and run once. A second, fresh set of 25 was run once afterwards.</p>
             <ul className="space-y-1 text-ink-2">
               <li><b className="tabular-nums">93.8%</b> of decisions on the held-out 25 matched the expected status on the first run (122 of 130).</li>
               <li>All <b className="tabular-nums">93</b> Confirmed quotes on that run were found in the client's text. A real quote can still carry the wrong label.</li>

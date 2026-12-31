@@ -27,4 +27,4 @@ More than 100 commits. Owns the whole product shell and the pipeline that joins 
 
 ## Still open (we say so rather than hide it)
 * The expected answers in `samples/gold/heldout.json` were drafted with AI assistance, then reviewed label by label by Nayan and Pankaj (30 Dec). Two labels were changed where both agreed; one (ho-clear-02 / store_publishing) is still contested. Details: `samples/gold/README.md`. The figures stay marked provisional until that one is settled.
-* The 25 labels in `samples/gold/fresh.json` (31 Dec) were drafted the same way and reviewed blind by Nayan and Pankaj before they saw any model output. Five labels were changed where both agreed; the effect on the score is in `samples/gold/PROMPT-LOG.md`.
+* The labels for the 25 requests (112 labelled decisions) in `samples/gold/fresh.json` (31 Dec) were drafted the same way and reviewed blind by Nayan and Pankaj before they saw any model output. Five labels were changed where both agreed; the effect on the score is in `samples/gold/PROMPT-LOG.md`.

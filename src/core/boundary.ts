@@ -64,7 +64,7 @@ export function cutsNumber(source: string, ranges: { start: number; end: number 
   }
   // "1 lakh | 50 thousand" and "1 crore | 50 lakh": a compound amount cut in two pieces. Whichever piece is quoted alone
   // shows a smaller amount than the client wrote.
-  const MULT = '(?:lakhs?|lacs?|crores?|thousand|hazaa?r|लाख|हजार|हज़ार|करोड़|करोड)';
+  const MULT = '(?:lakhs?|lacs?|crores?|thousand|hazaa?r|k\\b|लाख|हजार|हज़ार|करोड़|करोड)';
   const endsInMult = new RegExp(`${MULT}$`, 'i').test(tail);
   if (endsInMult && new RegExp(`^\\s*(?:and\\s+)?\\d[\\d,.]*\\s*${MULT}`, 'i').test(source.slice(last.start + tail.length, last.start + tail.length + 24))) return true;
   const before = source.slice(Math.max(0, first.start - 24), first.start);

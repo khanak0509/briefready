@@ -225,6 +225,11 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
   if (decisionId === 'deadline' && status === 'confirmed' && /\b(?:deadline (?:is )?flexible|flexible deadline|no (?:hurry|rush)|not (?:in a hurry|urgent)|take your time|no deadline|whenever (?:you|it)|koi jaldi nahi|jaldi nahi)\b/i.test(source)) {
     status = 'unclear'; reasons.push('the message also says the deadline is flexible: ask whether the date is firm');
   }
+  // "Who will send the photos?" asks who supplies them; it does not say. Only for the decisions that are about who supplies something.
+  if (['media_assets', 'content_text', 'hosting_domain'].includes(decisionId ?? '') && status === 'confirmed' && polarity === 'required'
+      && /^[^.!?\n]*\?/.test(source.slice(ranges[ranges.length - 1].end))) {
+    status = 'unclear'; reasons.push('this is a question, not a statement');
+  }
   // A number is not a page name ("20 products" is not a list of pages).
   if (decisionId === 'page_names' && status === 'confirmed' && /^\s*\d/.test(quoteText)) { status = 'unclear'; reasons.push('a number is not a list of pages'); }
   if (ctx.soft && status === 'confirmed') { status = 'unclear'; reasons.push(`optional wording: “${ctx.soft}”`); }
@@ -270,7 +275,7 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
       if (value.type === 'money') {
         const inQuote = parseMoney(source.slice(ranges[0].start, ranges[ranges.length - 1].end));
         // the model may quote only one end ("15k" out of "Budget 15k to 20k"): the range is read from the whole clause
-        const whole = inQuote?.hi ? inQuote : (() => { const c = parseMoney(mediaClause); return c?.hi && inQuote && inQuote.amount === c.amount ? c : inQuote; })();
+        const whole = inQuote?.hi ? inQuote : (() => { const c = parseMoney(mediaClause); return c?.hi && inQuote && (inQuote.amount === c.amount || inQuote.amount === c.hi) ? c : inQuote; })();
         const one = parseMoney(value.raw!);
         if (whole?.hi && one && !one.hi && (one.amount === whole.amount || one.amount === whole.hi)) {
           const shown = `${whole.amount.toLocaleString('en-IN')}–${whole.hi.toLocaleString('en-IN')}`;
@@ -300,16 +305,22 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
         const qs = ranges[0].start, qe = ranges[ranges.length - 1].end;
         const lineStart = source.lastIndexOf('\n', qs) + 1;
         const beforeAll = source.slice(Math.max(lineStart, qs - 40), qs);
-        const cutB = [...beforeAll.matchAll(/[.!?;।]\s/g)].pop();
+        const cutB = [...beforeAll.matchAll(/[.!?;।,]\s/g)].pop(); // the clause: "at least 5 pages, budget ₹30,000" has no floor on the budget
         const before = cutB ? beforeAll.slice(cutB.index! + cutB[0].length) : beforeAll;
-        const afterAll = source.slice(qe, qe + 30);
+        const afterAll = source.slice(qe, qe + 40);
         const cutA = afterAll.search(/[.!?;।]\s|\n/);
         const after = cutA === -1 ? afterAll : afterAll.slice(0, cutA);
-        const floor = /\b(?:at least|atleast|minimum|min\.?|no less than|not less than|kam se kam|starting (?:from|at))\s*(?:of\s*)?$/i.test(before) || /^\s*(?:or more|and above|\+|minimum)\b/i.test(after) || /\b(?:at least|atleast|minimum|min\.?|no less than|not less than|kam se kam)\b/i.test(quoteText);
-        const ceiling = /\b(?:up ?to|maximum|max\.?|no more than|not more than|at most|under|below|within|upto)\s*(?:of\s*)?$/i.test(before) || /^\s*(?:tak\b|se (?:zyada|jyada) (?:nahi|nhi|nahin|mat)|or less|max(?:imum)?\b|at most|tops\b|zyada se zyada)/i.test(after) || /\b(?:up ?to|maximum|max\.?|no more than|not more than|at most|zyada se zyada|tak)\b/i.test(quoteText);
+        // Only an explicit word decides the direction. A limit word that is not clearly about this amount ("₹30,000, max 2 revisions")
+        // gives no label at all, never a guess (a third outside review, 31 Dec).
+        const FLOOR_WORD = /\b(?:at least|atleast|minimum|min\.?|no less than|not less than|kam se kam|starting (?:from|at)|se (?:kam|kum) (?:nahi|nhi|nahin|mat))\b/i;
+        const CEIL_WORD = /\b(?:up ?to|maximum|max\.?(?!\s+\d+\s+[a-z])|(?:no|not) more|at most|under|below|within|upto|not (?:above|over|beyond)|nothing (?:above|over)|zyada se zyada|se (?:zyada|jyada) (?:nahi|nhi|nahin|mat)|(?:zyada|jyada) (?:nahi|nhi|nahin)|or less|tops)\b/i;
+        const floor = FLOOR_WORD.test(before) || FLOOR_WORD.test(quoteText)
+          || /^\s*,?\s*(?:or more|and above|\+|minimum\b|se (?:kam|kum) (?:nahi|nhi|nahin|mat)|se (?:zyada|jyada|upar)\b(?!\s*(?:nahi|nhi|nahin|mat)))/i.test(after);
+        const ceiling = CEIL_WORD.test(before) || CEIL_WORD.test(quoteText) || /\btak\b/i.test(quoteText)
+          || /^\s*,?\s*(?:\(?\s*(?:not|no) more\b(?!\s+than)|tak\b|se (?:zyada|jyada) (?:nahi|nhi|nahin|mat)|(?:zyada|jyada) (?:nahi|nhi|nahin)|or less|max(?:imum)?\b(?!\s+\d+\s+[a-z])|at most|tops\b|zyada se zyada|not (?:above|over|beyond))/i.test(after);
         if (floor && ceiling) { status = 'unclear'; reasons.push('the quote mentions both a minimum and a maximum: ask which one is meant'); }
         else if (floor) value = { ...value, raw: `at least ${value.raw}` };
-        else if (ctx.limit || ceiling) value = { ...value, raw: `up to ${value.raw}` };
+        else if (ceiling) value = { ...value, raw: `up to ${value.raw}` };
       }
     }
   }
@@ -424,15 +435,22 @@ function markConflicts(points: Point[], source: string) {
   // to 50k", "₹2 lakh, actually we can stretch to ₹3 lakh if needed") means the budget is not one clean figure: every budget
   // point in that sentence goes to Unclear, and two points that disagree count as a conflict. Found by a sweep of 50 new messages.
   const budgetPts = points.filter((p) => p.status === 'confirmed' && p.polarity === 'required' && p.decisionId === 'budget');
-  const COND = /\b(?:if|but|can (?:go|stretch|increase|extend)|stretch(?:ed)?|could go|agar|lekin|par|magar)\b[^.!?\n]{0,70}?(?:[₹$]|rs\.?\s*)?\d[\d,.]*\s*(?:k\b|lakhs?|lacs?|crores?|thousand|hazaa?r)/i;
+  const AMOUNT_TOK = String.raw`(?:(?:[₹$]|rs\.?\s*)\d[\d,.]*|\d{1,3}(?:,\d{2,3})+|\d[\d,.]*\s*(?:k\b|lakhs?|lacs?|crores?|thousand|hazaa?r))`;
+  const COND = new RegExp(String.raw`\b(?:if|but|can (?:go|stretch|increase|extend)|stretch(?:ed)?|could go|agar|lekin|par|magar)\b[^.!?\n]{0,70}?${AMOUNT_TOK}`, 'i');
   const sentenceEnd = (at: number) => { const m = source.slice(at).search(/(?<![.…])[.!?।](?![.])\s|\n|$/); return at + (m === -1 ? 0 : m); };
   for (const p of budgetPts) {
     const last = p.ranges[p.ranges.length - 1];
     const afterQuote = source.slice(last.end, sentenceEnd(last.end));
     // "12k... max 15 if it looks solid": a bare number after max / up to / stretch is thousands when the budget is in thousands
-    const alt = afterQuote.match(/\b(?:max(?:imum)?|up ?to|upto|stretch(?:ed)?(?: to)?|can go (?:up )?to|could go (?:up )?to)\s*(?:₹|rs\.?\s*)?(\d[\d,.]*)\s*(k\b|lakhs?|lacs?|crores?|thousand|hazaa?r)?(?!\s*(?:days?|weeks?|months?|pages?|hours?|hrs?|revisions?|reels?|slides?|minutes?|mins?|seconds?|secs?|posts?|products?|people|users))/i);
+    const alt = afterQuote.match(/\b(?:max(?:imum)?|up ?to|upto|stretch(?:ed)?(?: to)?|can go (?:up )?to|could go (?:up )?to)\s*(?:₹|rs\.?\s*)?(\d[\d,.]*)(?![\d,.])\s*(k\b|lakhs?|lacs?|crores?|thousand|hazaa?r)?(?!\s*(?:days?|weeks?|months?|pages?|hours?|hrs?|revisions?|reels?|slides?|minutes?|mins?|seconds?|secs?|posts?|products?|people|users))/i);
     const altHigher = !!alt && (!!alt[2] || +alt[1].replace(/,/g, '') < 1000);
-    if (!COND.test(afterQuote) && !altHigher) continue;
+    // The next sentence counts too, but only for an explicit "can / could ... stretch, go, spend, pay ..." with an amount:
+    // "Budget ₹40,000. We can stretch to ₹50,000 if needed."
+    const e1 = sentenceEnd(last.end);
+    const rest = source.slice(e1).replace(/^[.!?।]+\s*/, '');
+    const nextSentence = rest.slice(0, Math.max(0, rest.search(/(?<![.…])[.!?।](?![.])\s|\n|$/)));
+    const stretchNext = new RegExp(String.raw`\b(?:can|could|may|might|willing to|ready to)\s+(?:also\s+)?(?:stretch|go(?:\s+up)?|increase|extend|spend|pay|raise)\b[^.!?\n]{0,60}?${AMOUNT_TOK}`, 'i').test(nextSentence);
+    if (!COND.test(afterQuote) && !altHigher && !stretchNext) continue;
     const rivals = budgetPts.filter((q) => q !== p && q.ranges[0].start >= last.end && q.ranges[0].start <= sentenceEnd(last.end));
     for (const q of [p, ...rivals]) {
       if (q.status !== 'confirmed') continue;

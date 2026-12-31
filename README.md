@@ -97,10 +97,10 @@ We wrote 40 client messages (clear, vague, negated, Hinglish, with hidden instru
 | no model at all (baseline), same held-out set | 25 / 131 | 29.8% | nothing Confirmed |
 | tuned-on set, final | 15 / 78 | 97.4% | 57 of 57 |
 | **held-out, first and only run** | 25 / 130 | **93.8%** (122 of 130) | 93 of 93 |
-| held-out, re-scored after fixing what it exposed* | 25 / 131 | 95.4% (125 of 131) | 92 of 92 |
+| held-out, re-scored after fixing what it exposed* | 25 / 131 | 96.2% (126 of 131) | 91 of 91 |
 | **fresh set, first and only run** (written after the held-out set was inspected; labels AI-drafted, then reviewed blind by two teammates) | 25 / 112 | **94.6%** (106 of 112), precision 97.7%; 95.5% and 98.9% under the reviewed labels | 105 of 105 |
 
-\*Not a clean test any more: after reading its mistakes we fixed the checker (twice) and corrected two labels. The first held-out row is the clean one; every step is in [`samples/gold/PROMPT-LOG.md`](samples/gold/PROMPT-LOG.md), and the command below prints the last row.
+\*Not a clean test any more: after reading its mistakes (and after outside reviews) we fixed the checker several times and corrected two labels. The first held-out row is the clean one; every step is in [`samples/gold/PROMPT-LOG.md`](samples/gold/PROMPT-LOG.md), and the command below prints the last row.
 
 Things we would rather you hear from us:
 
@@ -109,7 +109,7 @@ Things we would rather you hear from us:
 - The model varies from run to run (the same prompt scored 94.9% and 96.2%), so we do not read a small difference between two runs as an improvement. [`samples/gold/PROMPT-LOG.md`](samples/gold/PROMPT-LOG.md) lists every prompt change, including the one that made things **worse** and was reverted.
 - 25 held-out requests and one model is a small sample.
 
-Reproduce it offline: `npx tsx scripts/eval.ts --cached samples/gold/heldout.json` prints the last row (95.4%, 131 decisions). The no-model baseline is `--rules` instead of `--cached`.
+Reproduce it offline: `npx tsx scripts/eval.ts --cached samples/gold/heldout.json` prints the re-scored held-out row (96.2%, 131 decisions). The no-model baseline is `--rules` instead of `--cached`.
 
 ---
 
@@ -129,7 +129,7 @@ The full list, including what we decided was *not* a bug, is in [`docs/USER-TEST
 
 ```bash
 npm install
-npm test                 # 580+ tests: matching, context rules, values, schema, failover, API, samples, UI
+npm test                 # 590+ tests: matching, context rules, values, schema, failover, API, samples, UI
 npm run typecheck && npm run build
 npm run dev              # http://localhost:5173 (samples and rules-only work with no key)
 ```
@@ -168,8 +168,8 @@ Who did what, commit by commit: [`CONTRIBUTIONS.md`](CONTRIBUTIONS.md).
 ## Against our own Round 1 targets
 | Round 1 target | Result |
 |---|---|
-| Confirmed precision at least 95% | **Missed** on the first held-out run (94.0%, 78 of 83); 97.6% after fixes, which is not a clean test |
-| Zero unsupported assertions | **Missed**: 4 on the first run, 1 after fixes (wrong Confirmed decisions, counting every kind: 5, now 2) |
+| Confirmed precision at least 95% | **Missed** on the first held-out run (94.0%, 78 of 83); 98.8% after fixes, which is not a clean test |
+| Zero unsupported assertions | **Missed**: 4 on the first run, 1 after fixes (wrong Confirmed decisions, counting every kind: 5, now 1) |
 | Missing recall at least 85% | 100% |
 | Macro-F1 at least 85% | 92.2% on the first run, 94.3% now |
 | Median paste-to-copy under two minutes | Not measured |
@@ -183,6 +183,7 @@ Who did what, commit by commit: [`CONTRIBUTIONS.md`](CONTRIBUTIONS.md).
 - A real quote can still carry a wrong label. The interface makes that quick to spot, and the user decides.
 - A model that files a real quote under the wrong decision (for example "for Instagram" as the target audience) is not caught: the quote is genuine, the label is not. A sweep of 50 new messages found a handful of these; the user decides, and the proof drawer shows the label.
 - Found by outside reviews and **not fixed yet** (each is a Round 3 item): when a phrase appears twice in one message, the first occurrence is used; an instruction-style sentence also hides a real request written in the same sentence; the benchmark sends the original text while the browser masks noise before the model call; the daily call cap is per server instance, so it is a soft limit; there is no licence file yet.
+- Two date behaviours we know about: "invitation needed for the wedding on 12 Dec" is read as a deadline, and a "no rush" anywhere in a message turns a firm deadline into a question.
 - The checker reads amounts and dates from the client's words, but a wrong **displayed** value can only be caught when the model's value disagrees with the quote. The evaluation now checks that too (`valueOk` in `scripts/eval.ts`).
 
 ## What comes next (Round 3)

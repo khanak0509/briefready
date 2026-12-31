@@ -175,9 +175,9 @@ the expected answers were drafted first, with AI help (Claude Code), following t
 |---|---|---|---|---|---|
 | live model, commit 557caaa | 112 | **94.6%** (106 of 112) | **97.7%** (86 of 88) | 2 | 105 of 105 |
 
-The six decisions that did not match (full output in `samples/gold/fresh-run1.txt`):
+The nine decision entries that did not match (full output in `samples/gold/fresh-run1.txt`): six had the wrong status (106 of 112 right) and three had the right status with the wrong polarity:
 * `fr-clear-02` and `fr-neg-02` deadline: "Launch on 1 June 2027" and "launch 10 May 2027" were Unclear, the label says Confirmed. The checker treats "launch" as the day something happens, not the day work is due; whether that label or the rule is right is a judgement call, so the labels are the first thing for the reviewers to look at.
-* `fr-vague-02` deliverable: Confirmed, but the quote was "Can you build one?" and the label expected "an app" in the quote.
+* `fr-vague-02` deliverable: the checker left it Unclear, the label says Confirmed. The model's quote was "Can you build one?", which does not contain "an app" (the label's quote).
 * `fr-vague-03` design_style: right status, but "nothing fancy" was read as a refusal (polarity).
 * `fr-neg-04` online_payments and `fr-hing-04` page_names: a quote that mixes a requirement with a refusal ("Cash on delivery only, no card payments, no wallet"; "Menu aur contact page chahiye, blog nahi chahiye") was Confirmed with mixed polarity: these are the 2 wrong Confirmed.
 * `fr-hing-05` media_assets: "Music mera hoga" (the music is mine) was Unclear. Cause found afterwards: the new check that a media line says who supplies it does not know "mera".
@@ -206,4 +206,17 @@ Effect on the clean run (same saved replies, code at commit `557caaa`, so still 
 | original (recorded above) | 94.6% (106 of 112) | 97.7% (86 of 88) |
 | after the review | **95.5%** (107 of 112) | **98.9%** (87 of 88) |
 
-The review helped four labels and hurt one: with "Android pe pehle" expected to be Unclear, the product's Confirmed "Android first" is now the one wrong Confirmed. That is a disagreement between the product's rule (a stated first platform is Confirmed, with the later iOS wish shown as "also mentioned, not settled") and the reviewers' reading. It is **not** changed here; it is a Round 3 question.
+The review helped four labels and hurt one: with "Android pe pehle" expected to be Unclear, the product's Confirmed "Android first" is now the one wrong Confirmed. That is a disagreement between the product's rule (a stated first platform is Confirmed; when a client also mentions a later platform it is shown as "also mentioned, not settled", but this message does not mention one) and the reviewers' reading. It is **not** changed here; it is a Round 3 question.
+
+## A last outside review, and what it did to the held-out re-score (31 Dec 2026, evening)
+A final outside review reproduced these cases with controlled proposals, and each was fixed with a regression test (`tests/review.test.ts`):
+a minimum read as a maximum ("Minimum budget ₹30,000", "50k se kam nahi"); a "max 2 revisions" capping the budget; a range shown by only one end
+("15k" or "20k" out of "15k to 20k"); "1 lakh" cut out of "1 lakh 50k"; "max 15 days" read as a second budget while "can stretch to ₹50,000 if
+needed" was missed; "the person handling orders" masked as a note to the system; "Who will send the photos?" read as a statement of who supplies them;
+and a request over 6,000 characters, which is now refused with a clear message instead of being trimmed (a trim can land between a number and its unit).
+The conditional-amount rule now also reads the next sentence when it says "can / could stretch, go, spend, pay ... [amount]".
+
+That last rule changes one held-out decision, `ho-neg-03` ("Budget ₹10,000. My partner just said we can spend ₹15,000 if needed"), from a wrong Confirmed to Unclear, as its
+label expects. Re-scoring the saved replies: held-out **96.2%** (126 of 131), Confirmed precision **98.8%** (80 of 81), 91 of 91 quotes found, one wrong Confirmed
+left (`ho-neg-04`, two statements joined in one quote). This is **not** a clean test: the held-out set was inspected before the rule existed. The clean first run
+(93.8% / 94.0%) and the clean fresh-set run (94.6% / 97.7%) are unchanged. The displayed value of every other evaluation message and sample did not change.

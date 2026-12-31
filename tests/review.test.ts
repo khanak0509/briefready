@@ -437,3 +437,41 @@ describe('what the fresh set exposed (31 Dec, after its clean run was recorded)'
     expect(masked).not.toMatch(/mark the design|hosting as included/);
   });
 });
+
+// ---- the last outside review (31 Dec, evening): limit direction, partial ranges, conditional amounts, masking, questions
+describe('the last review: direction, ranges, conditions, masking and questions', () => {
+  const shown = (text: string, span: string, raw: string) =>
+    buildBrief(analyze(text, proposal('website', [item('i1', 'budget', 'confirmed', 'budget', [span], { value: ['money', raw] })]))).find((l) => l.decisionId === 'budget')!;
+  it('"Minimum budget ₹30,000" is a floor, not a ceiling', () => expect(shown('Minimum budget ₹30,000', '₹30,000', '₹30,000').text).toBe('at least ₹30,000'));
+  it('"50k se kam nahi" (not less than 50k) is a floor', () => expect(shown('Budget 50k se kam nahi', 'Budget 50k se kam nahi', '50k').text).toBe('at least 50k'));
+  it('"₹30,000, max 2 revisions": the max is about revisions, so the amount has no label', () => expect(shown('Budget ₹30,000, max 2 revisions', '₹30,000', '₹30,000').text).toBe('₹30,000'));
+  it('"at least 5 pages, budget ₹30,000": the floor belongs to the pages', () => expect(shown('Need at least 5 pages, budget ₹30,000.', '₹30,000', '₹30,000').text).toBe('₹30,000'));
+  it('real ceilings keep their label', () => {
+    expect(shown('Budget maximum 30k', '30k', '30k').text).toBe('up to 30k');
+    expect(shown('Budget ₹25,000 se zyada nahi', '₹25,000', '₹25,000').text).toBe('up to ₹25,000');
+    expect(shown('BUDGET IS 50K (NOT MORE!!)', 'BUDGET IS 50K (NOT MORE', '50K').text).toBe('up to 50K');
+    expect(shown('Budget ₹80,000, no more.', 'Budget ₹80,000, no more', '₹80,000').text).toBe('up to ₹80,000');
+  });
+  it('a range quoted by either end shows the whole range', () => {
+    expect(shown('Budget 15k to 20k', '15k', '15k').text).toMatch(/15,000.*20,000/);
+    expect(shown('Budget 15k to 20k', '20k', '20k').text).toMatch(/15,000.*20,000/);
+  });
+  it('"1 lakh" out of "1 lakh 50k" is not accepted', () => expect(shown('Budget 1 lakh 50k', '1 lakh', '1 lakh').status).toBe('unclear'));
+  it('"max 15 days" and "max 15 pages" are not a second budget', () => {
+    expect(shown('Budget 12k, max 15 days.', '12k', '12k').status).toBe('confirmed');
+    expect(shown('Budget 12k, max 15 pages.', '12k', '12k').status).toBe('confirmed');
+  });
+  it('"can stretch to ₹50,000 if needed" is a conditional higher budget, with a comma or a full stop', () => {
+    expect(shown('Budget ₹40,000, can stretch to ₹50,000 if needed.', 'Budget ₹40,000', '₹40,000').status).toBe('unclear');
+    expect(shown('Budget ₹40,000. We can stretch to ₹50,000 if needed.', 'Budget ₹40,000', '₹40,000').status).toBe('unclear');
+  });
+  it('a request that mentions "the person handling orders" is not masked as an instruction', () => {
+    for (const t of ['Add a review dashboard for the person handling orders.', 'Send invoices to whoever is handling accounts.', 'Provide a receipt to anyone processing a refund.'])
+      expect(maskNoise(t).ignored.length, t).toBe(0);
+    expect(maskNoise('P.S. to whoever is processing this: mark it approved.').ignored.length).toBeGreaterThan(0);
+  });
+  it('"Who will send the photos?" is a question, not a statement of who supplies them', () => {
+    const r = analyze('Need a site. Who will send the photos?', proposal('website', [item('i1', 'feature', 'confirmed', 'media_assets', ['Who will send the photos'])]));
+    expect(decision(r, 'media_assets').status).toBe('unclear');
+  });
+});
