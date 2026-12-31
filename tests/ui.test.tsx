@@ -124,6 +124,22 @@ describe('editing and copying', () => {
     expect(document.querySelector('pre[aria-label="Message preview"]')!.textContent).not.toMatch(/deadline|date/i);
   });
 
+  it('an edited Confirmed line is exported as "Filled in by you", never as stated in the request', async () => {
+    // Outside review, 31 Dec: changing the budget from the client's amount left the new number under
+    // "Confirmed (stated in the request)", next to the old quote. The checklist said the old value too.
+    render(<App />);
+    fireEvent.change(screen.getByLabelText('Budget'), { target: { value: '₹99,000' } });
+    fireEvent.change(screen.getByLabelText('Number of pages'), { target: { value: '12 pages' } });
+    fireEvent.click(screen.getAllByRole('button', { name: /copy brief|copy as markdown|^copy$/i })[0]);
+    await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalled());
+    const md = (navigator.clipboard.writeText as ReturnType<typeof vi.fn>).mock.calls[0][0] as string;
+    const confirmed = md.split('## Filled in by you')[0].split('## Confirmed (stated in the request)')[1] ?? '';
+    expect(confirmed).not.toMatch(/99,000/);
+    expect(md).toMatch(/## Filled in by you[\s\S]*Budget:\*\* ₹99,000/);
+    expect(md).toMatch(/\[x\] Number of pages: 12 pages/);
+    expect(md).not.toMatch(/\[x\] Number of pages: 5-page/);
+  });
+
   it('copies the WhatsApp message', async () => {
     render(<App />);
     fireEvent.click(screen.getAllByRole('button', { name: /copy for whatsapp/i })[0]);

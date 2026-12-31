@@ -14,7 +14,7 @@ import { isFilledIn, type BriefLine, type CheckItem, type Question } from '../co
 export function PrintView({ title, typeLabel, lines, checklist, questions, source, edited }: {
   title: string; typeLabel: string; lines: BriefLine[]; checklist: CheckItem[]; questions: Question[]; source: string; edited: boolean;
 }) {
-  const confirmed = lines.filter((l) => l.status === 'confirmed');
+  const confirmed = lines.filter((l) => l.status === 'confirmed' && !l.edited);
   const mine = lines.filter(isFilledIn); // typed in by the freelancer: shown on its own so it is never mistaken for the client's words
   const open = lines.filter((l) => l.status !== 'confirmed' && !isFilledIn(l));
   return (

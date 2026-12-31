@@ -21,6 +21,9 @@ export interface BriefLine {
   // source-linked: a quote backs it. checklist-derived: only the checklist says it matters (Missing lines).
   // The third kind, user-edited, is added by the UI when someone types over a line; it never comes from here.
   provenance: 'source-linked' | 'checklist-derived';
+  // Set by the UI when the user typed over a Confirmed line. The words no longer match the quote, so the exports move
+  // the line out of "Confirmed (stated in the request)" into "Filled in by you". Found by an outside review (31 Dec).
+  edited?: boolean;
 }
 
 // Long quotes are cut for display only. The full quote stays on BriefLine.quote and in the Proof view.
@@ -251,14 +254,14 @@ export function readiness(r: AnalysisResult) {
  * section, and not print "To be confirmed" over what the freelancer wrote. Found by the code-comment pass: the
  * checklist showed the answer but the Markdown and the printout dropped it (tester 2 had filled in "Rounds of changes").
  */
-export const isFilledIn = (l: BriefLine) => l.status !== 'confirmed' && l.text.trim() !== '' && l.text.trim() !== TBC;
+export const isFilledIn = (l: BriefLine) => (l.status !== 'confirmed' || !!l.edited) && l.text.trim() !== '' && l.text.trim() !== TBC;
 
 // ---------------------------------------------------------------- copy formats
 // The Markdown brief is the file the freelancer keeps: confirmed lines with their proof, what is still open, the
 // checklist and the original request quoted at the end. The "Original request" block is the evidence trail for every
 // quote above it.
 export function briefMarkdown(r: AnalysisResult, lines: BriefLine[], checklist: CheckItem[]): string {
-  const conf = lines.filter((l) => l.status === 'confirmed');
+  const conf = lines.filter((l) => l.status === 'confirmed' && !l.edited);
   const mine = lines.filter(isFilledIn);
   const open = lines.filter((l) => l.status !== 'confirmed' && !isFilledIn(l));
   const others = otherPoints(r);

@@ -296,7 +296,11 @@ export default function App() {
   const onPickPoint = (p: Point) => { setActive([p.id]); setActiveDecision(null); scrollOriginal.current = true; };
 
   // ---- output: everything below is derived from result + edits + checks + picked, nothing is stored twice
-  const finalLines = lines.map((l) => (edits[l.decisionId] !== undefined ? { ...l, text: edits[l.decisionId] } : l));
+  // An edited Confirmed line keeps its quote for reference but is flagged `edited`, so no export prints the user's words as
+  // "stated in the request".
+  const finalLines: BriefLine[] = lines.map((l) => (edits[l.decisionId] !== undefined
+    ? { ...l, text: edits[l.decisionId], edited: l.status === 'confirmed' && edits[l.decisionId].trim() !== l.text.trim() }
+    : l));
   // A line the user filled in is answered: it stops being asked and stops blocking. It is NOT counted as Confirmed,
   // because Confirmed means "the client's own words say so"; it gets its own "Filled in by you" row instead.
   // Tester 1 typed a Budget and nothing changed (still blocking, still asked on WhatsApp). Only open lines count: an
@@ -315,7 +319,12 @@ export default function App() {
   const em = questionsText(chosen, 'email');
   // Tester 2 typed "2 rounds per item" and the checklist still said "To be confirmed", unticked. A filled-in line now
   // shows its value and starts ticked; an explicit tick or untick by the user always wins.
+  const editedConfirmed = new Set(finalLines.filter((l) => l.status === 'confirmed' && l.edited).map((l) => l.decisionId));
   const checklistOut = checklist.map((c) => {
+    if (editedConfirmed.has(c.decisionId)) {
+      const l = finalLines.find((x) => x.decisionId === c.decisionId)!;
+      return { ...c, text: `${l.label}: ${l.text.trim()}`, done: checks[c.decisionId] ?? true };
+    }
     if (!filledIds.has(c.decisionId)) return { ...c, done: checks[c.decisionId] ?? c.done };
     const l = lines.find((x) => x.decisionId === c.decisionId)!;
     return { ...c, text: `${l.label}: ${edits[c.decisionId].trim()}`, done: checks[c.decisionId] ?? true };
