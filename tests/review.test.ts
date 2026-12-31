@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { analyze } from '../src/core/verify';
 import { parseDate } from '../src/core/values';
+import { clipForAnalysis } from '../src/core/clip';
 import { item, proposal } from './helpers';
 
 // Found by an outside review of the repository (31 Dec). Each case was reproduced first, then fixed.
@@ -64,5 +65,21 @@ describe('rules-only mode: a labelled field is settled only when it is a bare am
   it('"Budget: 25,000" and "Deadline: 12 Jan 2027" are settled', () => {
     expect(settled('Need a website. Budget: 25,000', 'budget')).toBe('confirmed');
     expect(settled('Need a website. Deadline: 12 Jan 2027', 'deadline')).toBe('confirmed');
+  });
+});
+
+describe('a long paste is cut at a word boundary, never inside a number', () => {
+  it('"Budget: ₹15,000" straddling the 6,000 limit is dropped whole, not read as ₹15', () => {
+    const text = 'a'.repeat(5988) + '\nBudget: ₹15,000';
+    expect(text.length).toBeGreaterThan(6000);
+    const clipped = clipForAnalysis(text, 6000);
+    expect(clipped.length).toBeLessThanOrEqual(6000);
+    expect(clipped).not.toMatch(/₹15\b/);
+    const r = analyze(clipped, null);
+    expect(r.decisions.find((d) => d.id === 'budget')?.status).not.toBe('confirmed');
+  });
+  it('short texts and clean cuts are untouched', () => {
+    expect(clipForAnalysis('hello', 6000)).toBe('hello');
+    expect(clipForAnalysis('ab cd', 2)).toBe('ab');
   });
 });

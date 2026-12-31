@@ -10,6 +10,7 @@ import { Toaster, toast } from 'sonner';
 import { API_MESSAGES, ApiError, fetchProposal } from './api';
 import { copyText, download } from './clipboard';
 import { PrintView } from './ui/PrintView';
+import { clipForAnalysis } from './core/clip';
 import {
   briefMarkdown, buildBrief, buildChecklist, buildQuestions, MESSAGE_QUESTION_CAP, questionsText, readiness, TBC, type BriefLine,
 } from './core/compose';
@@ -142,7 +143,7 @@ export default function App() {
    * result replaces it when it arrives. Only the latest call may write to state, see the abortRef checks below.
    */
   const run = useCallback(async () => {
-    const t = text.slice(0, MAX);
+    const t = clipForAnalysis(text, MAX);
     if (t.trim().length < 3) { setBanner({ kind: 'warn', msg: 'Paste a client request first (a few words at least).' }); return; }
     abortRef.current?.abort();
     const ctl = new AbortController();
@@ -157,7 +158,7 @@ export default function App() {
     // Anything past MAX is dropped before it reaches the checker, so a budget or deadline written there shows up as Missing
     // and gets asked again. Saying "only the first 6,000 were used" in a green banner was too easy to miss (Nayan's
     // break-it test, a 6,493-character message ending in the budget): the banner is now yellow and says what was lost.
-    const over = text.length > MAX ? ` WARNING: only the first ${MAX.toLocaleString()} of your ${text.length.toLocaleString()} characters were read. The last ${(text.length - MAX).toLocaleString()} were NOT analysed, so anything written there (a budget, a deadline) will wrongly show as Missing. Shorten the text or split it.` : '';
+    const over = text.length > MAX ? ` WARNING: only the first ${t.length.toLocaleString()} of your ${text.length.toLocaleString()} characters were read. The last ${(text.length - clipForAnalysis(text, MAX).length).toLocaleString()} were NOT analysed, so anything written there (a budget, a deadline) will wrongly show as Missing. Shorten the text or split it.` : '';
     if (keepLocal) {
       // "Keep in my browser": return before fetchProposal, so tests/ui.test.tsx 'keep-in-browser never calls the network'
       // can assert fetch is never touched. Anything that needs the model (features, responsibilities) stays open here.
@@ -267,7 +268,7 @@ export default function App() {
   // unsaved typing in the editor is not analysed by accident.
   const changeType = (v: ProjectType | 'auto') => {
     setTypeSel(v);
-    setResult(analyze(analysedText.slice(0, MAX), proposal, { projectType: v === 'auto' ? undefined : v }));
+    setResult(analyze(clipForAnalysis(analysedText, MAX), proposal, { projectType: v === 'auto' ? undefined : v }));
   };
 
   // ---- two-way tracing
@@ -453,7 +454,7 @@ export default function App() {
                         placeholder="Example: “Need a modern website for my shop, quickly. Budget is flexible.”" />
                       {text.length > MAX && (
                         <p role="alert" className="rounded-lg border border-yellow-line bg-yellow-bg px-3 py-2 text-[12.5px] text-yellow">
-                          The last {(text.length - MAX).toLocaleString()} characters will <b>not</b> be read. Anything written there, such as a budget or a deadline, will show as Missing. Shorten the text or split it.
+                          The last {(text.length - clipForAnalysis(text, MAX).length).toLocaleString()} characters will <b>not</b> be read. Anything written there, such as a budget or a deadline, will show as Missing. Shorten the text or split it.
                         </p>
                       )}
                       <div className="flex items-center gap-3 flex-wrap">
