@@ -140,6 +140,17 @@ describe('editing and copying', () => {
     expect(md).not.toMatch(/\[x\] Number of pages: 5-page/);
   });
 
+  it('clearing a Confirmed line does not drop it from the brief or change the readiness', async () => {
+    // Outside review, 31 Dec: the deleted budget vanished from the export while the page still said "Ready to start".
+    render(<App />);
+    fireEvent.change(screen.getByLabelText('Budget'), { target: { value: '' } });
+    fireEvent.click(screen.getAllByRole('button', { name: /copy brief/i })[0]);
+    await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalled());
+    const md = (navigator.clipboard.writeText as ReturnType<typeof vi.fn>).mock.calls[0][0] as string;
+    expect(md).toMatch(/\*\*Budget:\*\*[^\n]*25,000/);
+    expect(md.split('## To be confirmed with the client')[1]?.split('## Deliverables')[0] ?? '').not.toMatch(/Budget/);
+  });
+
   it('does not copy the previous request\'s brief after the text was changed', async () => {
     // Outside review, 31 Dec: edit the request, skip Analyse, press Copy: the old brief was copied.
     render(<App />);

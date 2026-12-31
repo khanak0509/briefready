@@ -167,7 +167,7 @@ export function Brief({ lines, edits, onEdit, onTrace, activeId }: {
                 <div role="listitem" key={l.decisionId} className={cn('grid grid-cols-1 sm:grid-cols-[160px_minmax(0,1fr)_auto] gap-x-3 gap-y-1 items-center px-4 py-2', activeId === l.decisionId && 'bg-accent-soft/50')}>
                   <button onClick={() => onTrace(l)} title={l.status === 'missing' ? 'Not in the request' : 'Show where this came from'} className="trace text-left text-[13.5px] font-medium text-ink-2 hover:text-ink underline decoration-dotted decoration-ink-4 underline-offset-4">{l.label}</button>
                   <div className="min-w-0">
-                    <AutoText aria-label={l.label} value={value} onChange={(e) => onEdit(l.decisionId, e.target.value)}
+                    <AutoText aria-label={l.label} value={value} placeholder={l.status === 'confirmed' ? l.text : undefined} onChange={(e) => onEdit(l.decisionId, e.target.value)}
                       // An untouched "To be confirmed" is a placeholder, not a value: selecting it on focus means the
                       // first keystroke replaces it instead of landing in the middle of it (tester 1).
                       onFocus={(e) => { if (tbc) e.currentTarget.select(); }}

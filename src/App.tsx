@@ -300,8 +300,15 @@ export default function App() {
   // ---- output: everything below is derived from result + edits + checks + picked, nothing is stored twice
   // An edited Confirmed line keeps its quote for reference but is flagged `edited`, so no export prints the user's words as
   // "stated in the request".
-  const finalLines: BriefLine[] = lines.map((l) => (edits[l.decisionId] !== undefined
-    ? { ...l, text: edits[l.decisionId], edited: l.status === 'confirmed' && edits[l.decisionId].trim() !== l.text.trim() }
+  // Deleting a Confirmed line, or typing the "To be confirmed" placeholder over it, is not an answer: the client's words
+  // still stand, so the brief, the counts and the exports keep them (outside review, 31 Dec: a deleted budget vanished from
+  // the brief while the page still said "Ready to start"). The field shows the original as a grey placeholder meanwhile.
+  const usableEdits = Object.fromEntries(Object.entries(edits).filter(([id, v]) => {
+    const l = lines.find((x) => x.decisionId === id);
+    return !(l?.status === 'confirmed' && (v.trim() === '' || v.trim() === TBC));
+  }));
+  const finalLines: BriefLine[] = lines.map((l) => (usableEdits[l.decisionId] !== undefined
+    ? { ...l, text: usableEdits[l.decisionId], edited: l.status === 'confirmed' && usableEdits[l.decisionId].trim() !== l.text.trim() }
     : l));
   // A line the user filled in is answered: it stops being asked and stops blocking. It is NOT counted as Confirmed,
   // because Confirmed means "the client's own words say so"; it gets its own "Filled in by you" row instead.
