@@ -218,7 +218,7 @@ export const RELATIVE_DATE_RE = new RegExp(
 // "about 6 pages", "around 50k": an approximate number is not a settled one. `about` only counts before a number or a
 // number word, so the page name in "Home, About, Services" is safe (tests/stress.test.ts, '"About" as a page name
 // is not "about 5"').
-export const APPROX_RE = /(?:\babout(?=\s+(?:[\d₹$]|(?:an?|one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|fifty|ek|do|teen|char|paanch|das|dedh)\b))|\baround|\bapprox(?:imately|\.)?|\broughly|\bnearly|\balmost|\bclose to|\bsomewhere (?:around|near)|\bor so\b|\bke aas[- ]paas\b|\bke kareeb\b|\blagbhag\b|~)/iu;
+export const APPROX_RE = /(?:\babout(?=\s+(?:[\d₹$]|(?:an?|one|two|three|four|five|six|seven|eight|nine|ten|twenty|thirty|fifty|ek|do|teen|char|paanch|das|dedh)\b))|\baround|\bapprox(?:imately|\.)?|\broughly|\bnearly|\balmost|\bclose to|\bsomewhere (?:around|near|in|between)|\bsomething (?:in|like|around|near)\b|\bballpark|\bin the (?:range|region|ballpark) of\b|\bor so\b|\bke aas[- ]paas\b|\bke kareeb\b|\blagbhag\b|~)/iu;
 
 // "photos humare paas nahi hai abhi", "we don't have any photos", "no logo yet": a fact about today, not a decision.
 // The thing is still needed, and the open question is who supplies it. The user-test bug behind it: this exact

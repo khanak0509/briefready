@@ -156,3 +156,12 @@ describe('conflicting amounts are caught even when the model sent no value, and 
     expect(decision(r, 'budget').status).toBe('confirmed');
   });
 });
+
+describe('"something in the 60-80k range" is approximate whatever span the model quotes', () => {
+  const text = 'We were thinking something in the 60-80k range. We need it live by end of January.';
+  for (const span of ['something in the 60-80k range', '60-80k range'])
+    it(`a Confirmed proposal quoting "${span}" is Unclear`, () => {
+      const r = analyze(text, proposal('website', [item('i1', 'budget', 'confirmed', 'budget', [span], { value: ['money', '60-80k'] })]));
+      expect(decision(r, 'budget').status).toBe('unclear');
+    });
+});
