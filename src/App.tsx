@@ -682,7 +682,7 @@ export default function App() {
           <h2 className="text-[17px] font-semibold tracking-[-0.01em]">How it works</h2>
           <ol className="space-y-3 text-[14px]">
             {[
-              ['Paste', 'the client\'s message: plain text, an email or a copied WhatsApp chat. Chat headers, quoted emails and signatures are ignored.'],
+              ['Paste', 'the client\'s message: plain text, an email or a copied WhatsApp chat. Chat headers, quoted emails and common signature forms are ignored.'],
               ['Review', 'the result: every point is Confirmed, Unclear or Missing. Confirmed and Unclear points carry the client\'s exact words. Click or tap a highlight to find its point, or a point to find its words.'],
               ['Edit', 'the brief. It contains only verified quotes; everything else says “To be confirmed”. Your edits are tagged User-edited.'],
               ['Send', 'the questions: copy them as a WhatsApp message or email. Nothing is sent automatically.'],

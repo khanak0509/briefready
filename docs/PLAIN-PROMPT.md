@@ -1,7 +1,7 @@
 # Plain prompt versus BriefReady: the three messages we tried
 
 The README and the project PDF say that a plain prompt put **seven approximate, relative or hedged statements under
-“Confirmed”** across three realistic messages, and that BriefReady kept all seven as Unclear. This page is the evidence, so you
+“Confirmed”** across three realistic messages, and that BriefReady confirmed none of the seven. This page is the evidence, so you
 can check it.
 
 **What we did.** We sent each message to `gpt-5.4-mini` (the model BriefReady uses) with one generic prompt, and read what
@@ -21,7 +21,7 @@ it listed as confirmed. Then we pasted the same message into BriefReady.
 
 (`cloud-kitchen.txt` is the designer's test message, rebuilt from the screenshot they sent.)
 
-**What BriefReady did with the same seven statements** (re-checked on the live site on 31 Dec after a checker fix; the model's quoting varies, so the checker, not the model, has to catch the hedge): it kept each of them **Unclear** and asked about them (an approximate
+**What BriefReady did with the same seven statements** (re-checked on the live site on 31 Dec after a checker fix; the model's quoting varies, so the checker, not the model, has to catch the hedge): it confirmed none of them. It kept each open and asked about it (an approximate
 amount, “before March” with no day, “end of January”, a relative date). It also dropped the other agency's ₹1.2 lakh quote in
 the email and ignored the signature. You can paste each message into the live app to see.
 
