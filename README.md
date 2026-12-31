@@ -1,6 +1,6 @@
-# BriefReady
+<h1 align="center">BriefReady</h1>
 
-**Live: [briefready-gilt-nine.vercel.app](https://briefready-gilt-nine.vercel.app)** (no sign-in) · [Project PDF](docs/BriefReady-Round2.pdf)
+<p align="center"><b>Live: <a href="https://briefready-gilt-nine.vercel.app">briefready-gilt-nine.vercel.app</a></b> (no sign-in) · <a href="docs/BriefReady-Round2.pdf">Project PDF</a></p>
 
 > Clients write: *“make it pop, budget is flexible, need it ASAP.”*
 > Freelancers read: *“good luck.”*
