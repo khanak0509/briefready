@@ -372,3 +372,28 @@ describe('found by a sweep of 50 new realistic messages (31 Dec)', () => {
     expect(line.text).toMatch(/restriction/i);
   });
 });
+
+describe('messages sent by friends (31 Dec)', () => {
+  const run = (text: string, items: ReturnType<typeof item>[], pt: 'website' | 'app' | 'other' = 'website') => analyze(text, proposal(pt, items));
+  it('"budget 12k... max 15 if it looks solid" is not a clean 12k', () => {
+    const text = 'bro website chahiye gym ke liye. 4 5 page. budget 12k... max 15 if it looks solid. photos main de dunga, kab tak ho jayega?';
+    expect(decision(run(text, [item('i1', 'budget', 'confirmed', 'budget', ['budget 12k'], { value: ['money', '12k'] })]), 'budget').status).toBe('unclear');
+  });
+  it('"max 15 days" after a budget is not a higher budget', () => {
+    const text = 'Budget 12k. Delivery max 15 days.';
+    expect(decision(run(text, [item('i1', 'budget', 'confirmed', 'budget', ['Budget 12k'], { value: ['money', '12k'] })]), 'budget').status).toBe('confirmed');
+  });
+  it('"photos main de dunga" (I will give the photos) counts as the client supplying them', () => {
+    expect(decision(run('website chahiye. photos main de dunga', [item('i1', 'feature', 'confirmed', 'media_assets', ['photos main de dunga'])]), 'media_assets').status).toBe('confirmed');
+  });
+  it('"I have started tiffin service" is not what is to be made, but a real request still is', () => {
+    expect(decision(run('Hello beta, I have started tiffin service and everyone says put it online.', [item('i1', 'deliverable', 'confirmed', 'deliverable', ['I have started tiffin service'])]), 'deliverable').status).toBe('unclear');
+    expect(decision(run('We run a gym and need a website.', [item('i1', 'deliverable', 'confirmed', 'deliverable', ['We run a gym and need a website'])]), 'deliverable').status).toBe('confirmed');
+    expect(decision(run('Need a 2,000-word article.', [item('i1', 'deliverable', 'confirmed', 'deliverable', ['Need a 2,000-word article'])]), 'deliverable').status).toBe('confirmed');
+  });
+  it('an emoji ends the thought: "no cringe transitions 🙏 opening is 10th" does not put a negation on the date', () => {
+    const r = run('need 3 reels. no cringe transitions pls 🙏 opening is 10th', [item('i1', 'date', 'confirmed', 'deadline', ['opening is 10th'], { value: ['date', '10th'] })], 'other');
+    const reasons = r.points.flatMap((p) => p.reasons).join(' ');
+    expect(reasons).not.toMatch(/contrasts two values|negation/);
+  });
+});

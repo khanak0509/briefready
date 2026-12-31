@@ -13,6 +13,7 @@ const BOUNDARY = new RegExp(
     '\\n\\s*[-*•]\\s+', // a new bullet
     '\\s*•\\s*', // bullets pasted on one line. " - " is left alone: "Blog - not needed" is one thought
     '[!?;\\n।]',
+    '\\p{Extended_Pictographic}\\uFE0F?', // an emoji ends a thought ("no cringe transitions pls 🙏 opening is 10th")
     // a full stop, unless it belongs to an abbreviation ("Rs. 25,000", "No. 5")
     '(?<!\\b(?:rs|mr|mrs|dr|approx|etc|vs|e\\.g|i\\.e|st))\\.(?=\\s|$)(?<!\\bno\\.(?=\\s*\\d))',
     '\\s+(?:but|however|although|though|whereas|while|lekin|magar)\\s+',

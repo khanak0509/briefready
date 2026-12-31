@@ -175,7 +175,10 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
     else if (hasNumeric && (polarity === 'required' || numericDecision)) {
       // Whatever the model proposed ("excluded" included), a stated number is never turned into "not needed".
       polarity = 'required';
-      status = 'unclear'; reasons.push('the client contrasts two values (“not 10k, 12k”): ask which one is meant');
+      status = 'unclear';
+      reasons.push(decisionId === 'budget' ? 'the client contrasts two values (“not 10k, 12k”): ask which one is meant'
+        : decisionId === 'deadline' ? 'a negation sits next to this date: ask which date is meant'
+        : 'a negation sits next to this number: ask what is meant');
     }
     else if (polarity === 'required') {
       polarity = 'excluded'; outcome = 'corrected';
@@ -206,8 +209,16 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
     polarity = 'required'; status = 'unclear'; reasons.push('the client refuses one kind of image, not all media: ask who provides the photos');
   }
   if (decisionId === 'media_assets' && status === 'confirmed' && polarity === 'required'
-      && !/\b(?:provid\w*|suppl(?:y|ied|ying)|send\w*|share\w*|have|has|had|ready|existing|own|ours|my side|our side|from (?:my|our|us|me)|will give|denge|bhej\w*|mere paas|hamare paas|humare paas|already|designed|done|final(?:i[sz]ed)?)\b/i.test(mediaClause)) {
+      && !/\b(?:provid\w*|suppl(?:y|ied|ying)|send\w*|share\w*|have|has|had|ready|existing|own|ours|my side|our side|from (?:my|our|us|me)|will give|denge|bhej\w*|mere paas|hamare paas|humare paas|de ?(?:dunga|dungi|denge|dega|degi)|dunga|dungi|denge|bhej\w*|already|designed|done|final(?:i[sz]ed)?)\b/i.test(mediaClause)) {
     status = 'unclear'; reasons.push('it does not say who supplies the photos, logo or media');
+  }
+  // "What is being built" is not an introduction of the client's own business: "I have started tiffin service" says who the client is,
+  // not what they want made. Only a quote that introduces the business AND contains no request word at all is demoted, so a
+  // real request in any wording ("Need a 2,000-word article") is never affected.
+  if (decisionId === 'deliverable' && status === 'confirmed' && polarity === 'required'
+      && /\b(?:i|we)(?:'ve| have)? (?:started|run|own|opened|founded|launched)\b|\b(?:i|we)(?:'m|'re| am| are) (?:a|an|the)\b|\bmy (?:business|shop|firm|company|startup|clinic|restaurant|store) (?:is|sells|does)\b|\bwe(?:'re| are) (?:in|into)\b/i.test(quoteText)
+      && !/\b(?:need|needs|want|wants|looking for|build|make|create|design|develop|require|wish|chahiye|chahie|banana|banani|banao|banwana|website|site|app|logo|video|reel|poster|online)\b/i.test(quoteText)) {
+    status = 'unclear'; reasons.push('the quote introduces the business but does not say what is to be made');
   }
   // A number is not a page name ("20 products" is not a list of pages).
   if (decisionId === 'page_names' && status === 'confirmed' && /^\s*\d/.test(quoteText)) { status = 'unclear'; reasons.push('a number is not a list of pages'); }
@@ -409,10 +420,14 @@ function markConflicts(points: Point[], source: string) {
   // point in that sentence goes to Unclear, and two points that disagree count as a conflict. Found by a sweep of 50 new messages.
   const budgetPts = points.filter((p) => p.status === 'confirmed' && p.polarity === 'required' && p.decisionId === 'budget');
   const COND = /\b(?:if|but|can (?:go|stretch|increase|extend)|stretch(?:ed)?|could go|agar|lekin|par|magar)\b[^.!?\n]{0,70}?(?:[₹$]|rs\.?\s*)?\d[\d,.]*\s*(?:k\b|lakhs?|lacs?|crores?|thousand|hazaa?r)/i;
-  const sentenceEnd = (at: number) => { const m = source.slice(at).search(/[.!?।]\s|\n|$/); return at + (m === -1 ? 0 : m); };
+  const sentenceEnd = (at: number) => { const m = source.slice(at).search(/(?<![.…])[.!?।](?![.])\s|\n|$/); return at + (m === -1 ? 0 : m); };
   for (const p of budgetPts) {
     const last = p.ranges[p.ranges.length - 1];
-    if (!COND.test(source.slice(last.end, sentenceEnd(last.end)))) continue;
+    const afterQuote = source.slice(last.end, sentenceEnd(last.end));
+    // "12k... max 15 if it looks solid": a bare number after max / up to / stretch is thousands when the budget is in thousands
+    const alt = afterQuote.match(/\b(?:max(?:imum)?|up ?to|upto|stretch(?:ed)?(?: to)?|can go (?:up )?to|could go (?:up )?to)\s*(?:₹|rs\.?\s*)?(\d[\d,.]*)\s*(k\b|lakhs?|lacs?|crores?|thousand|hazaa?r)?(?!\s*(?:days?|weeks?|months?|pages?|hours?|hrs?|revisions?|reels?|slides?|minutes?|mins?|seconds?|secs?|posts?|products?|people|users))/i);
+    const altHigher = !!alt && (!!alt[2] || +alt[1].replace(/,/g, '') < 1000);
+    if (!COND.test(afterQuote) && !altHigher) continue;
     const rivals = budgetPts.filter((q) => q !== p && q.ranges[0].start >= last.end && q.ranges[0].start <= sentenceEnd(last.end));
     for (const q of [p, ...rivals]) {
       if (q.status !== 'confirmed') continue;
