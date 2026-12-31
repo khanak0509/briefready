@@ -1,6 +1,6 @@
 <h1 align="center">BriefReady</h1>
 
-<p align="center"><b>Live: <a href="https://briefready-gilt-nine.vercel.app">briefready-gilt-nine.vercel.app</a></b> (no sign-in) · <a href="docs/BriefReady-Round2.pdf">Project PDF</a></p>
+<p align="center"><b>Live: <a href="https://briefready-gilt-nine.vercel.app">briefready-gilt-nine.vercel.app</a></b> (no sign-in) · <a href="https://drive.google.com/file/d/1zcCed-KgAomRyVtazmmHAitMTjguza6n/view?usp=sharing">Project PDF</a></p>
 
 > Clients write: *“make it pop, budget is flexible, need it ASAP.”*
 > Freelancers read: *“good luck.”*
