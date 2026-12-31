@@ -634,7 +634,7 @@ export default function App() {
                     </>
                   )}
                   <footer className="text-[12.5px] text-ink-4 pb-6 space-y-1">
-                    <p>{keepLocal ? 'In rules-only mode nothing you paste leaves your browser.' : 'Your text is sent to a model provider to be analysed unless you tick “Keep in my browser”. We do not store it.'} Built for the CodeOfDuty Hackathon by <button onClick={() => setTeam('modal')} className="underline underline-offset-2 decoration-ink-4 hover:text-ink">team kuchnhipta</button>, with AI coding assistance; all libraries and models are listed in the README.</p>
+                    <p>{keepLocal ? 'In rules-only mode nothing you paste leaves your browser.' : 'Your text is sent to a model provider to be analysed unless you tick “Keep in my browser”. We keep no database: the server holds the result in memory for up to an hour, and a draft stays in your browser.'} Built for the CodeOfDuty Hackathon by <button onClick={() => setTeam('modal')} className="underline underline-offset-2 decoration-ink-4 hover:text-ink">team kuchnhipta</button>, with AI coding assistance; all libraries and models are listed in the README.</p>
                   </footer>
                 </div>
               </div>
