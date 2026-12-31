@@ -199,3 +199,7 @@ Who did what, commit by commit: [`CONTRIBUTIONS.md`](CONTRIBUTIONS.md).
 - **Templates:** the Vite `react-ts` starter.
 - **Samples:** six are hand-written, three (Hindi, hidden instruction, “make it pop”) are saved replies from the real model. All are labelled “cached sample” in the UI.
 - All development happened inside the official Round 2 build window; the commit history shows it.
+
+---
+
+<p align="center">Thanks for reading, and for trying it :)<br><sub>Khanak, Pankaj and Nayan · team kuchnhipta · IIT Jodhpur</sub></p>
