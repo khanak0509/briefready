@@ -107,7 +107,7 @@ self-corrections ("3 page… wait no, make it 5") stay Unclear (Round 3).
 
 The saved model replies were then scored again, **without calling the model**: `npx tsx scripts/eval.ts --cached`.
 
-| set | status acc. before → after | wrong "Confirmed" before → after | traceability |
+| set | status acc. before → after | unsupported assertions before → after (a narrower count than "wrong Confirmed decisions", see the table at the end) | traceability |
 |---|---|---|---|
 | dev (15) | 96.2 → 97.4 | 0 → 0 | 100% |
 | heldout (25) | 93.8 → 94.6 | 4 → 3 | 100% |

@@ -1,7 +1,7 @@
 # Plain prompt versus BriefReady: the three messages we tried
 
-The README and the project PDF say that a plain prompt put **six approximate, relative or hedged statements under
-“Confirmed”** across three realistic messages, and that BriefReady kept all six as Unclear. This page is the evidence, so you
+The README and the project PDF say that a plain prompt put **seven approximate, relative or hedged statements under
+“Confirmed”** across three realistic messages, and that BriefReady kept all seven as Unclear. This page is the evidence, so you
 can check it.
 
 **What we did.** We sent each message to `gpt-5.4-mini` (the model BriefReady uses) with one generic prompt, and read what
@@ -17,11 +17,11 @@ it listed as confirmed. Then we pasted the same message into BriefReady.
 |---|---|---|
 | [`yoga-studio.txt`](plain-prompt/yoga-studio.txt) | [`yoga-studio.plain-output.md`](plain-prompt/yoga-studio.plain-output.md) | 1. “Budget is around 60k. There is some flexibility if needed.” 2. “They want the app ready before their anniversary in March.” (a month, not a date) 3. “iPhone app may come later.” (“later probably” in the message) |
 | [`logistics-email.txt`](plain-prompt/logistics-email.txt) | [`logistics-email.plain-output.md`](plain-prompt/logistics-email.plain-output.md) | 4. “Budget range discussed: ₹60,000–₹80,000.” (the client wrote “we were thinking something in the 60-80k range”) 5. “Deadline: Live by end of January.” (a month, not a date) |
-| [`cloud-kitchen.txt`](plain-prompt/cloud-kitchen.txt) | [`cloud-kitchen.plain-output.md`](plain-prompt/cloud-kitchen.plain-output.md) | 6. “Launch date: 10th of next month.” (a relative date) |
+| [`cloud-kitchen.txt`](plain-prompt/cloud-kitchen.txt) | [`cloud-kitchen.plain-output.md`](plain-prompt/cloud-kitchen.plain-output.md) | 6. “Launch date: 10th of next month.” (a relative date) 7. “Total budget is around ₹15,000–₹20,000.” (the client wrote “15-20k total chalega?”, a question) |
 
 (`cloud-kitchen.txt` is the designer's test message, rebuilt from the screenshot they sent.)
 
-**What BriefReady did with the same six statements:** it kept each of them **Unclear** and asked about them (an approximate
+**What BriefReady did with the same seven statements** (re-checked on the live site on 31 Dec after a checker fix; the model's quoting varies, so the checker, not the model, has to catch the hedge): it kept each of them **Unclear** and asked about them (an approximate
 amount, “before March” with no day, “end of January”, a relative date). It also dropped the other agency's ₹1.2 lakh quote in
 the email and ignored the signature. You can paste each message into the live app to see.
 

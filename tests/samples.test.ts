@@ -72,7 +72,7 @@ describe('the "make it pop" sample (recorded from the real model)', () => {
     expect(dec(r, 'budget').status).toBe('unclear');
   });
   it('does not call a logo that is "basically done" supplied', () => {
-    // the decision itself is settled by "No stock photos please"; it is the LOGO point that must stay open
+    // "No stock photos please" leaves the photos decision open; this test is about the LOGO point, which must stay open too
     const logo = r.points.find((p) => /basically done/i.test(p.quote))!;
     expect(logo.status).toBe('unclear');
     // "no stock photos" refuses one kind of image, not all media: it stays open (outside review, 31 Dec).
