@@ -30,7 +30,7 @@ describe('a number in the quote counts even when the model sent no value', () =>
     expect(r.points[0].polarity).toBe('required');
   });
   it('"5-7 pages" with only "5" as the value is a range, so Unclear', () => {
-    const r = analyze('Need a website, 5-7 pages.', proposal('website', [item('i1', 'pages', 'confirmed', 'page_count', ['5-7 pages'], { value: ['number', '5'] })]));
+    const r = analyze('Need a website, 5-7 pages.', proposal('website', [item('i1', 'scope', 'confirmed', 'page_count', ['5-7 pages'], { value: ['number', '5'] })]));
     expect(decision(r, 'page_count').status).toBe('unclear');
   });
 });

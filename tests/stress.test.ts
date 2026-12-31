@@ -47,7 +47,7 @@ describe('"About" as a page name is not "about 5"', () => {
     expect(r.proof[0].reason).not.toMatch(/approximate/);
   });
   it('still catches "about 5 pages"', () => {
-    const r = analyze('Need about 5 pages for my site.', proposal('website', [item('i1', 'number', 'confirmed', 'page_count', ['about 5 pages'], { value: ['number', '5'] })]));
+    const r = analyze('Need about 5 pages for my site.', proposal('website', [item('i1', 'scope', 'confirmed', 'page_count', ['about 5 pages'], { value: ['number', '5'] })]));
     expect(status(r, 'page_count').status).toBe('unclear');
   });
 });
