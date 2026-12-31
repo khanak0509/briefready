@@ -100,7 +100,7 @@ describe('amounts are compared as whole numbers, not as pieces of text', () => {
 
 describe('a typed sign-off is masked, a real request after "Thanks," is not', () => {
   it('masks the sign-off and the name, title and contact lines under it', () => {
-    const text = 'Need a site.\nBudget: 25,000\n\nThanks,\nPriya Menon\nOperations Manager | Acme Logistics\npriya@acme.in | +91 98765 43210';
+    const text = 'Need a site.\nBudget: 25,000\n\nThanks,\nPriya Menon\nOperations Manager | Acme Logistics\npriya_sample@acme.example | +91 98765 432108';
     const { masked } = maskNoise(text);
     expect(masked).toContain('Budget: 25,000');
     expect(masked).not.toMatch(/Priya|Acme|98765/);
@@ -303,8 +303,8 @@ describe('the last review: sign-offs, rules-only spans, qualified media refusals
       expect(maskNoise(text).masked).toBe(text);
   });
   it('a signature of names, titles and contact lines is still masked', () => {
-    const { masked } = maskNoise('Need a site.\nThanks,\nPriya Menon\nHead of Operations\nAcme Logistics | Mumbai\npriya@acme.in');
-    expect(masked).not.toMatch(/Priya|Operations|Acme|priya@/);
+    const { masked } = maskNoise('Need a site.\nThanks,\nPriya Menon\nHead of Operations\nAcme Logistics | Mumbai\npriya_sample@acme.example');
+    expect(masked).not.toMatch(/Priya|Operations|Acme|priya_sample@/);
   });
   const rules = (text: string, id: string) => analyze(text, null).decisions.find((d) => d.id === id)?.status;
   it('rules-only: date spans and corrections after a blank line stay Unclear', () => {

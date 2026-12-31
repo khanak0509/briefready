@@ -59,7 +59,7 @@ const NOISE: RegExp[] = [
 ];
 
 /**
- * A typed sign-off and the short lines under it ("Thanks,\nPriya Menon\nOperations Manager | Acme\npriya@acme.in | +91 98765 43210").
+ * A typed sign-off and the short lines under it ("Thanks,\nPriya Menon\nOperations Manager | Acme\npriya_sample@acme.example | +91 98765 432108").
  * Only lines that LOOK like a signature are taken, one by one: an email address, a phone number, a "|" separator, or a name or
  * title written with capital letters. A line that reads like a sentence ("Add online payments", "Logo chahiye", "No online
  * payments.") ends the signature, so a real request written after "Thanks," is never masked. Found by outside reviews
