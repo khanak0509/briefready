@@ -83,3 +83,11 @@ describe('a long paste is cut at a word boundary, never inside a number', () => 
     expect(clipForAnalysis('ab cd', 2)).toBe('ab');
   });
 });
+
+describe('amounts are compared as whole numbers, not as pieces of text', () => {
+  const budget = (text: string, value: string) => decision(analyze(text, proposal('website', [item('i1', 'budget', 'confirmed', 'budget', [text], { value: ['money', value] })])), 'budget').status;
+  for (const [text, wrong] of [['Budget 1.5 lakh', '5 lakh'], ['Budget 1.25 crore', '25 crore'], ['Budget ₹2,50,000', '50,000'], ['Budget ₹1,50,000', '₹1'], ['Budget 1 lakh 50 thousand', '50 thousand']])
+    it(`"${text}" with the model value "${wrong}" is Unclear`, () => expect(budget(text, wrong)).toBe('unclear'));
+  for (const [text, right] of [['Budget 1.5 lakh', '1.5 lakh'], ['Budget ₹2,50,000', '₹2,50,000'], ['Budget ₹25,000', '₹25,000'], ['Budget 1 lakh 50 thousand', '1 lakh 50 thousand']])
+    it(`"${text}" with the model value "${right}" is still Confirmed`, () => expect(budget(text, right)).toBe('confirmed'));
+});

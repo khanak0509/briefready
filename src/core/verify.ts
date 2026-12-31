@@ -4,6 +4,7 @@
 // an item to Confirmed, and it never accepts a quote that is not in the request.
 // Called by the UI (src/App.tsx), scripts/eval.ts and scripts/probe.ts; the same code runs in the browser and in tests.
 // Word lists: lexicon.ts. Clause reach: context.ts. Quote search: match.ts. Values: values.ts. Questions: compose.ts.
+import { valueMatchesQuote } from './boundary';
 import { decisionById, decisionsFor } from './checklist';
 import { clauseAt, segments } from './clauses';
 import { analyzeContext } from './context';
@@ -230,6 +231,8 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
       // An amount on the budget decision is money, whatever type the model put on it ("number" for "50k" happens, and
       // then the range and limit handling below would never run: the UX tester saw "Budget between 50k and 70k" shown as 50k).
       if (decisionId === 'budget' && value.type === 'number' && parseMoney(value.raw!)) value = { ...value, type: 'money' };
+      // The value must be the amount the quote really states, on number boundaries (src/core/boundary.ts).
+      if (!valueMatchesQuote(value.type, value.raw!, quoteText)) { status = 'unclear'; reasons.push('the stated value does not match the amount in the quote'); }
       canon = canonical(value.type, value.raw);
       // The model sometimes reports only one end of "budget 15k se 20k ke beech" as the value. When the whole quote reads
       // as a range and the model's number is one end of it, the range is the value (Pankaj's break-it test).
