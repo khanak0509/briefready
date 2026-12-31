@@ -181,6 +181,8 @@ Who did what, commit by commit: [`CONTRIBUTIONS.md`](CONTRIBUTIONS.md).
 - A family disagreement (“cousin wants minimal, mummy wants a chef mascot”) is not flagged yet.
 - English, Hinglish and basic Hindi in Devanagari only. One model measured. The first request after the site has been idle can take a few seconds longer.
 - A real quote can still carry a wrong label. The interface makes that quick to spot, and the user decides.
+- Found by outside reviews and **not fixed yet** (each is a Round 3 item): when a phrase appears twice in one message, the first occurrence is used; an instruction-style sentence also hides a real request written in the same sentence; an empty model reply can look like a valid empty result; the benchmark sends the original text while the browser masks noise before the model call; the project-type selector is hidden on small screens; the daily call cap is per server instance, so it is a soft limit; there is no licence file yet.
+- The checker reads amounts and dates from the client's words, but a wrong **displayed** value can only be caught when the model's value disagrees with the quote. The evaluation now checks that too (`valueOk` in `scripts/eval.ts`).
 
 ## What comes next (Round 3)
 
