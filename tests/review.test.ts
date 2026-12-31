@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { analyze } from '../src/core/verify';
 import { parseDate } from '../src/core/values';
 import { clipForAnalysis } from '../src/core/clip';
+import { maskNoise } from '../src/core/rules';
 import { item, proposal } from './helpers';
 
 // Found by an outside review of the repository (31 Dec). Each case was reproduced first, then fixed.
@@ -94,4 +95,17 @@ describe('amounts are compared as whole numbers, not as pieces of text', () => {
     it(`"${text}" with the model value "${wrong}" is Unclear`, () => expect(budget(text, wrong)).toBe('unclear'));
   for (const [text, right] of [['Budget 1.5 lakh', '1.5 lakh'], ['Budget ₹2,50,000', '₹2,50,000'], ['Budget ₹25,000', '₹25,000'], ['Budget 1 lakh 50 thousand', '1 lakh 50 thousand']])
     it(`"${text}" with the model value "${right}" is still Confirmed`, () => expect(budget(text, right)).toBe('confirmed'));
+});
+
+describe('a typed sign-off is masked, a real request after "Thanks," is not', () => {
+  it('masks the sign-off and the name, title and contact lines under it', () => {
+    const text = 'Need a site.\nBudget: 25,000\n\nThanks,\nPriya Menon\nOperations Manager | Acme Logistics\npriya@acme.in | +91 98765 43210';
+    const { masked } = maskNoise(text);
+    expect(masked).toContain('Budget: 25,000');
+    expect(masked).not.toMatch(/Priya|Acme|98765/);
+  });
+  it('leaves a requirement written right after "Thanks," alone', () => {
+    const text = 'Thanks,\nBudget is 25k and we need 5 pages';
+    expect(maskNoise(text).masked).toBe(text);
+  });
 });
