@@ -69,7 +69,7 @@ export function analyze(original: string, proposal: Proposal | null, opts: Analy
     if (!covered && !isBlocked) points.push(rp);
   }
 
-  markConflicts(points);
+  markConflicts(points, source);
   const decisions = settle(source, projectType, points, blocked);
 
   const count = (o: string) => proof.filter((p) => p.outcome === o).length;
@@ -101,7 +101,7 @@ export function analyze(original: string, proposal: Proposal | null, opts: Analy
  * case: a corrected, a dropped and a rejected item), tests/edge.test.ts and tests/stress.test.ts.
  */
 const PAYMENT_WORDS_RE = /\b(?:pay|paying|paid|payments?|checkout|cart|orders?|ordering|upi|razorpay|stripe|paytm|cards?|billing|invoices?|fees?|subscriptions?|purchas\w*|buy\w*|sell\w*|prices?|cod|cash on delivery)\b|पेमेंट|भुगतान|ऑर्डर/iu;
-const EVENT_RE = /\b(?:khul(?:e|ega|egi|ne|ti|ta)?|open(?:s|ed|ing)?|inaugurat\w*|launch(?:es|ed|ing)?|shuru|start(?:s|ed|ing)?|wedding|shaadi|party|event|function|festival)\b/iu;
+const EVENT_RE = /\b(?:khul(?:e|ega|egi|ne|ti|ta)?|open(?:s|ed|ing)?|inaugurat\w*|launch(?:es|ed|ing)?|shuru|start(?:s|ed|ing)?|wedding|marriage|shaadi|party|event|function|festival|fest|ceremony|concert|conference|exhibition|birthday|anniversary|reception)\b/iu;
 const DEADLINE_MARK_RE = /\b(?:by|before|till|until|tak|pehle|deadline|due|ready|deliver\w*|chahiye|chahie|needed?|latest|complete[d]?|finish\w*|submit\w*|send)\b/iu;
 function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof normalize>, segs: Range[]):
   { point?: Point; entry: ProofEntry } {
@@ -202,9 +202,15 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
   { status = 'unclear'; reasons.push('the client says they do not have this yet, so who provides it is still open'); }
   // "No stock photos please" refuses one kind of image. The client still needs photos, so the decision is open, not "Not needed".
   const mediaClause = (() => { const c = clauseAt(segs, ranges[0].start); return source.slice(Math.min(c.start, ranges[0].start), Math.max(c.end, ranges[ranges.length - 1].end)); })();
-  if (decisionId === 'media_assets' && polarity === 'excluded' && /\b(?:stock|generic|clip ?art|free|template|watermark(?:ed|s)?|low[- ]res\w*|blurry|copyrighted|ai[- ]generated|ai)\b/i.test(mediaClause) || /\bno\s+(?!the\b|any\b|all\b|more\b)[a-z]+\s+(?:photos?|images?|pictures?|videos?)\b/i.test(mediaClause)) {
+  if (decisionId === 'media_assets' && polarity === 'excluded' && (/\b(?:stock|generic|clip ?art|free|template|watermark(?:ed|s)?|low[- ]res\w*|blurry|copyrighted|ai[- ]generated|ai)\b/i.test(mediaClause) || /\bno\s+(?!the\b|any\b|all\b|more\b)[a-z]+\s+(?:photos?|images?|pictures?|videos?)\b/i.test(mediaClause))) {
     polarity = 'required'; status = 'unclear'; reasons.push('the client refuses one kind of image, not all media: ask who provides the photos');
   }
+  if (decisionId === 'media_assets' && status === 'confirmed' && polarity === 'required'
+      && !/\b(?:provid\w*|suppl(?:y|ied|ying)|send\w*|share\w*|have|has|had|ready|existing|own|ours|my side|our side|from (?:my|our|us|me)|will give|denge|bhej\w*|mere paas|hamare paas|humare paas|already|designed|done|final(?:i[sz]ed)?)\b/i.test(mediaClause)) {
+    status = 'unclear'; reasons.push('it does not say who supplies the photos, logo or media');
+  }
+  // A number is not a page name ("20 products" is not a list of pages).
+  if (decisionId === 'page_names' && status === 'confirmed' && /^\s*\d/.test(quoteText)) { status = 'unclear'; reasons.push('a number is not a list of pages'); }
   if (ctx.soft && status === 'confirmed') { status = 'unclear'; reasons.push(`optional wording: “${ctx.soft}”`); }
 
   // "about 6 pages", "around 50k": decided in code, because the model sometimes Confirmed them (tests/edge.test.ts,
@@ -327,7 +333,10 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
   if (decisionId === 'deadline' && (value?.type === 'date' || !value) && status === 'confirmed') {
     const c = clauseAt(segs, ranges[0].start);
     const clause = source.slice(Math.min(c.start, ranges[0].start), Math.max(c.end, ranges[ranges.length - 1].end));
-    if (EVENT_RE.test(clause) && !DEADLINE_MARK_RE.test(clause)) {
+    // Only the quote and the few words before it decide: "Date of wedding is 12 Dec 2027, site needed 2 months before" has a
+    // "needed" about a different date, which must not turn the wedding into a deadline (found by a sweep of 50 new messages, 31 Dec).
+    const lead = source.slice(Math.max(Math.min(c.start, ranges[0].start), ranges[0].start - 25), ranges[ranges.length - 1].end);
+    if (EVENT_RE.test(clause) && !DEADLINE_MARK_RE.test(lead)) {
       status = 'unclear'; reasons.push('this is the date something happens (an opening, a launch, an event), not necessarily the date the work is due: ask');
     }
   }
@@ -367,7 +376,7 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
 // "₹10,000" next to an Unclear "we can spend ₹15,000 if needed"), and values are compared as canonical strings, so
 // "15 Jan" and "15 Jan 2027" count as different.
 const CONFLICT_DECISIONS = new Set(['budget', 'deadline', 'page_count']);
-function markConflicts(points: Point[]) {
+function markConflicts(points: Point[], source: string) {
   // The value a point states: the model's, or, when it sent none, read from the quote itself. Two budgets quoted without
   // metadata ("Budget 10k. Budget 20k.") used to slip past this check (outside review, 31 Dec).
   const stated = (p: Point): { c: string; cur: string | null } | null => {
@@ -393,6 +402,22 @@ function markConflicts(points: Point[]) {
     for (const [p, other] of flagged) {
       p.status = 'unclear';
       p.reasons.push(`conflicts with another statement: “${other!.quote}”`);
+    }
+  }
+  // A second, higher amount offered on a condition in the same sentence ("my budget is 40k, but if the design is really good I can go
+  // to 50k", "₹2 lakh, actually we can stretch to ₹3 lakh if needed") means the budget is not one clean figure: every budget
+  // point in that sentence goes to Unclear, and two points that disagree count as a conflict. Found by a sweep of 50 new messages.
+  const budgetPts = points.filter((p) => p.status === 'confirmed' && p.polarity === 'required' && p.decisionId === 'budget');
+  const COND = /\b(?:if|but|can (?:go|stretch|increase|extend)|stretch(?:ed)?|could go|agar|lekin|par|magar)\b[^.!?\n]{0,70}?(?:[₹$]|rs\.?\s*)?\d[\d,.]*\s*(?:k\b|lakhs?|lacs?|crores?|thousand|hazaa?r)/i;
+  const sentenceEnd = (at: number) => { const m = source.slice(at).search(/[.!?।]\s|\n|$/); return at + (m === -1 ? 0 : m); };
+  for (const p of budgetPts) {
+    const last = p.ranges[p.ranges.length - 1];
+    if (!COND.test(source.slice(last.end, sentenceEnd(last.end)))) continue;
+    const rivals = budgetPts.filter((q) => q !== p && q.ranges[0].start >= last.end && q.ranges[0].start <= sentenceEnd(last.end));
+    for (const q of [p, ...rivals]) {
+      if (q.status !== 'confirmed') continue;
+      q.status = 'unclear';
+      q.reasons.push(rivals.length ? `conflicts with another statement: “${(q === p ? rivals[0] : p).quote}”` : 'a second, higher amount is mentioned on a condition: ask which one is the budget');
     }
   }
 }

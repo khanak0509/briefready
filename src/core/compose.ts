@@ -68,9 +68,11 @@ export function buildBrief(r: AnalysisResult): BriefLine[] {
       const exc = confirmed.filter((p) => p.polarity === 'excluded');
       // One point with a stated value reads best as the value itself ("₹25,000", not "My budget is ₹25,000"). Anything
       // else shows the client's words, so we never merge or rephrase two statements into one invented value.
-      const base = req.length === 1 && req[0].value?.raw && req[0].value.type !== 'none' ? req[0].value.raw : req.map((p) => p.quote).join('; ');
+      const VALUE_ONLY = ['budget', 'deadline', 'page_count', 'revisions'].includes(d.id);
+      const base = VALUE_ONLY && req.length === 1 && req[0].value?.raw && req[0].value.type !== 'none' ? req[0].value.raw : req.map((p) => p.quote).join('; ');
       // A decision can be settled by a refusal alone ("online payment nahi chahiye"): then the line is "Not needed".
-      const text = !req.length ? 'Not needed' : exc.length ? `${base}. Not needed: ${exc.map((p) => q(shorten(p.quote, 60))).join('; ')}` : base;
+      // A restriction on look and feel ("Do not use blue", "No animations") is not "look and feel: not needed"; say what it is.
+      const text = !req.length && d.id === 'design_style' ? `Only a restriction so far: ${exc.map((p) => q(shorten(p.quote, 60))).join('; ')}` : !req.length ? 'Not needed' : exc.length ? `${base}. Not needed: ${exc.map((p) => q(shorten(p.quote, 60))).join('; ')}` : base;
       const loose = looseQuotes(r, d);
       lines.push({
         decisionId: d.id, label: def.title, status: 'confirmed', text,

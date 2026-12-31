@@ -322,3 +322,53 @@ describe('the last review: sign-offs, rules-only spans, qualified media refusals
     expect((buildQuestions(r).find((x) => x.decisionId === 'media_assets')?.options ?? []).join('|')).not.toMatch(/stock/i);
   });
 });
+
+describe('found by a sweep of 50 new realistic messages (31 Dec)', () => {
+  const run = (text: string, items: ReturnType<typeof item>[], pt: 'website' | 'app' | 'other' = 'website') => analyze(text, proposal(pt, items));
+  it('"no stock photos" in a long sentence does not demote the budget, pages or deadline', () => {
+    const text = 'Need website for my law firm, 8-10 pages, professional look, ₹60,000 budget, no stock photos, we will provide our own, launch 1 April 2027.';
+    const r = run(text, [
+      item('i1', 'deliverable', 'confirmed', 'deliverable', ['Need website for my law firm']),
+      item('i2', 'budget', 'confirmed', 'budget', ['₹60,000 budget'], { value: ['money', '₹60,000'] }),
+      item('i3', 'feature', 'confirmed', 'media_assets', ['no stock photos'], { polarity: 'excluded' }),
+      item('i4', 'feature', 'confirmed', 'media_assets', ['we will provide our own']),
+    ]);
+    expect(decision(r, 'deliverable').status).toBe('confirmed');
+    expect(decision(r, 'budget').status).toBe('confirmed');
+  });
+  it('a wedding date is not the deadline when the site is needed some time before it', () => {
+    const text = 'Need a wedding invite website. One page. Budget 5000. Date of wedding is 12 Dec 2027, site needed 2 months before.';
+    const r = run(text, [item('i1', 'date', 'confirmed', 'deadline', ['Date of wedding is 12 Dec 2027'], { value: ['date', '12 Dec 2027'] }), item('i2', 'date', 'confirmed', 'deadline', ['site needed 2 months before'], { value: ['date', '2 months before'] })]);
+    expect(decision(r, 'deadline').status).toBe('unclear');
+  });
+  it('"my budget is 40k, but if the design is really good I can go to 50k" is not a clean 40k', () => {
+    const text = 'my budget is 40k, but if the design is really good i can go to 50k. website for interior designer.';
+    const r = run(text, [item('i1', 'budget', 'confirmed', 'budget', ['my budget is 40k'], { value: ['money', '40k'] })]);
+    expect(decision(r, 'budget').status).toBe('unclear');
+  });
+  it('"₹2 lakh, actually we can stretch to ₹3 lakh if needed" stays a conflict', () => {
+    const text = 'Our budget is ₹2 lakh, actually we can stretch to ₹3 lakh if needed.';
+    const r = run(text, [item('i1', 'budget', 'confirmed', 'budget', ['Our budget is ₹2 lakh'], { value: ['money', '₹2 lakh'] }), item('i2', 'budget', 'confirmed', 'budget', ['stretch to ₹3 lakh'], { value: ['money', '₹3 lakh'] })]);
+    expect(decision(r, 'budget').status).toBe('unclear');
+  });
+  it('a feature or a count is not "who supplies the photos"', () => {
+    for (const [text, span] of [['Need an online course website. Video hosting, payments, student login.', 'Video hosting'], ['Want a one page site, 5 photos gallery, contact form.', '5 photos gallery']])
+      expect(decision(run(text, [item('i1', 'feature', 'confirmed', 'media_assets', [span])]), 'media_assets').status).toBe('unclear');
+  });
+  it('"our logo is already ready" is still an answer', () => {
+    expect(decision(run('Need a site and our logo is already ready.', [item('i1', 'feature', 'confirmed', 'media_assets', ['our logo is already ready'])]), 'media_assets').status).toBe('confirmed');
+  });
+  it('"20 products" is not a list of page names', () => {
+    expect(decision(run('Shopify store setup. 20 products.', [item('i1', 'scope', 'confirmed', 'page_names', ['20 products'])]), 'page_names').status).toBe('unclear');
+  });
+  it('the deliverable line shows the client\'s words, not a bare "5"', () => {
+    const r = run('We need 5 reels for Instagram.', [item('i1', 'deliverable', 'confirmed', 'deliverable', ['We need 5 reels'], { value: ['number', '5'] })], 'other');
+    expect(buildBrief(r).find((l) => l.decisionId === 'deliverable')!.text).toMatch(/reels/);
+  });
+  it('"Do not use blue" is a restriction, not "look and feel: not needed"', () => {
+    const r = run('Please design a brochure. Do not use blue.', [item('i1', 'style', 'confirmed', 'design_style', ['Do not use blue'], { polarity: 'excluded' })], 'other');
+    const line = buildBrief(r).find((l) => l.decisionId === 'design_style')!;
+    expect(line.text).not.toBe('Not needed');
+    expect(line.text).toMatch(/restriction/i);
+  });
+});
