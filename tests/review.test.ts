@@ -60,8 +60,12 @@ describe('refusing one kind of photo is not refusing all media', () => {
 
 describe('rules-only mode: a labelled field is settled only when it is a bare amount or date', () => {
   const settled = (text: string, id: string) => analyze(text, null).decisions.find((d) => d.id === id)?.status;
-  for (const t of ['Budget: around 30k', 'Budget: 50k if approved', 'Budget: 20k (last project)', 'Budget: 10k nahi 12k hai', 'Budget: 150k, actually 50k', 'Budget: 25k maybe'])
+  for (const t of ['Budget: ~30k', 'Budget: lagbhag 30k', 'Budget: shayad 2 lakh', 'Budget: 25k negotiable', 'Budget: 50k from our competitor', 'Budget: 25k. Actually make it 30k.', 'Budget: around 30k', 'Budget: 50k if approved', 'Budget: 20k (last project)', 'Budget: 10k nahi 12k hai', 'Budget: 150k, actually 50k', 'Budget: 25k maybe'])
     it(`"${t}" stays Unclear`, () => expect(settled(`Need a website. ${t}`, 'budget')).not.toBe('confirmed'));
+  it('dates with doubt or a second date stay Unclear', () => {
+    for (const d of ['Deadline: 15 January 2027 pending approval', 'Deadline: 10 Jan, scratch that, 20 Jan', 'Deadline: tentatively 5 Feb'])
+      expect(settled(`Need a logo. ${d}`, 'deadline')).not.toBe('confirmed');
+  });
   it('"Budget: 25,000" and "Deadline: 12 Jan 2027" are settled', () => {
     expect(settled('Need a website. Budget: 25,000', 'budget')).toBe('confirmed');
     expect(settled('Need a website. Deadline: 12 Jan 2027', 'deadline')).toBe('confirmed');
