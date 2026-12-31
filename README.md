@@ -10,7 +10,7 @@
 > else honestly says **“To be confirmed”**, plus the questions you should have asked.
 
 ![BriefReady analysing a client message, start to finish (the live site)](docs/demo.gif)
-<sub>A recording of the live site, not a mock-up. A repeated request is answered from a one-hour cache, so that step is instant. [Full-resolution MP4](docs/demo.mp4) (sharper, 3 MB).</sub>
+<sub>A recording of the live site, not a mock-up. A repeated request is answered from a one-hour cache, so that step is instant. [Full-resolution MP4](docs/demo.mp4).</sub>
 
 Built for the **CodeOfDuty Hackathon** (WeCodeCoders), problem statement *BriefReady*, by team **kuchnhipta** from IIT Jodhpur:
 Khanak Khandelwal (leader), Pankaj Parmar and Nayan Patidar.
