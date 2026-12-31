@@ -186,7 +186,8 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
       if (ctx.negStart !== null && ctx.negStart < ranges[0].start) ranges[0] = { start: ctx.negStart, end: ranges[0].end };
     }
   } else if (polarity === 'excluded') {
-    status = 'unclear'; reasons.push('proposed as “not needed”, but no negation was found in the text');
+    status = 'unclear'; polarity = 'required'; // no refusal in the words, so it is not shown as one
+    reasons.push('proposed as “not needed”, but no negation was found in the text');
   }
 
   // Confirmed needs a clear statement. Doubt, a wish ("nice to have") and an approximate number all go to Unclear and
@@ -209,7 +210,7 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
     polarity = 'required'; status = 'unclear'; reasons.push('the client refuses one kind of image, not all media: ask who provides the photos');
   }
   if (decisionId === 'media_assets' && status === 'confirmed' && polarity === 'required'
-      && !/\b(?:provid\w*|suppl(?:y|ied|ying)|send\w*|share\w*|have|has|had|ready|existing|own|ours|my side|our side|from (?:my|our|us|me)|will give|denge|bhej\w*|mere paas|hamare paas|humare paas|de ?(?:dunga|dungi|denge|dega|degi)|dunga|dungi|denge|bhej\w*|already|designed|done|final(?:i[sz]ed)?)\b/i.test(mediaClause)) {
+      && !/\b(?:provid\w*|suppl(?:y|ied|ying)|send\w*|share\w*|have|has|had|ready|existing|own|ours|my side|our side|from (?:my|our|us|me)|will give|denge|bhej\w*|mere paas|hamare paas|humare paas|mera|meri|mere|hamara|hamari|hamare|humara|humari|humare|apna|apni|apne|de ?(?:dunga|dungi|denge|dega|degi)|dunga|dungi|denge|bhej\w*|already|designed|done|final(?:i[sz]ed)?)\b/i.test(mediaClause)) {
     status = 'unclear'; reasons.push('it does not say who supplies the photos, logo or media');
   }
   // "What is being built" is not an introduction of the client's own business: "I have started tiffin service" says who the client is,
