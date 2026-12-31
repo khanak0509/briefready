@@ -4,7 +4,7 @@
 // an item to Confirmed, and it never accepts a quote that is not in the request.
 // Called by the UI (src/App.tsx), scripts/eval.ts and scripts/probe.ts; the same code runs in the browser and in tests.
 // Word lists: lexicon.ts. Clause reach: context.ts. Quote search: match.ts. Values: values.ts. Questions: compose.ts.
-import { valueMatchesQuote } from './boundary';
+import { cutsNumber, valueMatchesQuote } from './boundary';
 import { decisionById, decisionsFor } from './checklist';
 import { clauseAt, segments } from './clauses';
 import { analyzeContext } from './context';
@@ -126,9 +126,15 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
   if (touched > 1 && covered / Math.max(1, source.trim().length) > 0.7)
     return reject('the quote covers most of the request, which is too broad to be evidence for one point');
 
+  if (cutsNumber(source, ranges)) return reject('the quote starts or stops inside a number, so it would show a different amount from the one the client wrote');
   const ctx = analyzeContext(source, segs, ranges);
   const decisionId = base.decisionId;
   let value = item.value && item.value.raw ? item.value : null;
+  // The decision says what kind of value it holds: a budget is money, a deadline a date, a page count a number. A model
+  // that types a budget as "list" or "duration" used to skip the amount checks (outside review, 31 Dec).
+  const EXPECTED_TYPE: Record<string, 'money' | 'date' | 'number'> = { budget: 'money', deadline: 'date', page_count: 'number', revisions: 'number' };
+  const expectedType = EXPECTED_TYPE[base.decisionId ?? ''];
+  if (value && expectedType && value.type !== expectedType) value = { ...value, type: expectedType };
   // "Has a number" comes from the quote too: a model that leaves the value empty (or calls "10k nahi 12k hai" an exclusion)
   // must not get a plain amount, date or page count past the checks below. Found by an outside review (31 Dec), pinned by
   // tests/review.test.ts.
@@ -262,9 +268,15 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
       }
       // A ceiling or a floor is not the same number as an exact amount: "1.5 lakh tak hai, usse zyada nahi" is "up to 1.5
       // lakh". Only the label shown changes; the canonical value used for conflicts was fixed above.
-      if (value.type === 'money' && decisionId === 'budget' && ctx.limit && !/^(?:up to|at least)/i.test(value.raw!) && !/[–]/.test(value.raw!)) {
-        const lower = /\b(?:at least|minimum|min|no less than|kam se kam)\b/i.test(source.slice(ranges[0].start, ranges[ranges.length - 1].end));
-        value = { ...value, raw: `${lower ? 'at least' : 'up to'} ${value.raw}` };
+      // The direction comes from the words AROUND the quote too: the model quotes just "₹30,000" from "at least ₹30,000", and
+      // reading only the quote turned a minimum into a maximum (outside review, 31 Dec; tests/review.test.ts).
+      if (value.type === 'money' && decisionId === 'budget' && !/^(?:up to|at least)/i.test(value.raw!) && !/[–]/.test(value.raw!)) {
+        const around = source.slice(Math.max(source.lastIndexOf('\n', ranges[0].start) + 1, ranges[0].start - 40), Math.min(ranges[ranges.length - 1].end + 25, (source.indexOf('\n', ranges[ranges.length - 1].end) + 1 || source.length + 1) - 1));
+        const floor = /\b(?:at least|atleast|minimum|min\.?|no less than|not less than|kam se kam|starting (?:from|at))\b/i.test(around);
+        const ceiling = /\b(?:up ?to|maximum|max\.?|no more than|not more than|at most|under|below|within|zyada se zyada|tak)\b/i.test(around);
+        if (floor && ceiling) { status = 'unclear'; reasons.push('the quote mentions both a minimum and a maximum: ask which one is meant'); }
+        else if (floor) value = { ...value, raw: `at least ${value.raw}` };
+        else if (ctx.limit || ceiling) value = { ...value, raw: `up to ${value.raw}` };
       }
     }
   }

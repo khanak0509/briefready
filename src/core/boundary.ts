@@ -39,3 +39,28 @@ export function valueMatchesQuote(type: string, raw: string, quote: string): boo
   }
   return true;
 }
+
+/**
+ * Does a quote begin or end in the middle of a number or an amount? "5 lakh" taken out of "1.5 lakh", "50,000" out of
+ * "₹2,50,000", "₹1" out of "₹1,50,000" and "₹25" out of "₹25 lakh" all read as complete amounts when shown alone. The
+ * check uses the original text next to the quote, which `boundedIn` (a check on the quote itself) cannot see.
+ */
+export function cutsNumber(source: string, ranges: { start: number; end: number }[]): boolean {
+  const first = ranges[0], last = ranges[ranges.length - 1];
+  const digit = (c: string | undefined) => !!c && /\d/.test(c);
+  const sep = (c: string | undefined) => !!c && /[.,]/.test(c);
+  const head = source.slice(first.start, first.end).trimStart();
+  const tail = source.slice(last.start, last.end).trimEnd();
+  if (digit(head[0])) {
+    const at = first.end - source.slice(first.start, first.end).length + (source.slice(first.start, first.end).length - head.length);
+    const p1 = source[at - 1], p2 = source[at - 2];
+    if (digit(p1) || (sep(p1) && digit(p2))) return true;
+  }
+  if (digit(tail[tail.length - 1])) {
+    const at = last.start + tail.length;
+    const n1 = source[at], n2 = source[at + 1];
+    if (digit(n1) || (sep(n1) && digit(n2))) return true;
+    if (/^\s*(?:lakhs?|lacs?|crores?|thousand|hazaa?r|million|cr\b|k\b|l\b)/i.test(source.slice(at, at + 12))) return true;
+  }
+  return false;
+}

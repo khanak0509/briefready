@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { analyze } from '../src/core/verify';
+import { buildBrief } from '../src/core/compose';
 import { parseDate } from '../src/core/values';
 import { clipForAnalysis } from '../src/core/clip';
 import { maskNoise } from '../src/core/rules';
@@ -164,4 +165,38 @@ describe('"something in the 60-80k range" is approximate whatever span the model
       const r = analyze(text, proposal('website', [item('i1', 'budget', 'confirmed', 'budget', [span], { value: ['money', '60-80k'] })]));
       expect(decision(r, 'budget').status).toBe('unclear');
     });
+});
+
+// ---- second and third outside review (31 Dec, afternoon)
+describe('a minimum is never turned into a maximum', () => {
+  const label = (text: string, span: string, raw: string) => {
+    const r = analyze(text, proposal('website', [item('i1', 'budget', 'confirmed', 'budget', [span], { value: ['money', raw] })]));
+    return buildBrief(r).find((l) => l.decisionId === 'budget')!.text;
+  };
+  it('"at least ₹30,000" quoted as just "₹30,000" reads "at least"', () => expect(label('Budget at least ₹30,000', '₹30,000', '₹30,000')).toMatch(/^at least/));
+  it('"minimum 30k" reads "at least"', () => expect(label('Budget minimum 30k', '30k', '30k')).toMatch(/^at least/));
+  it('"kam se kam 30k" reads "at least"', () => expect(label('Budget kam se kam 30k', '30k', '30k')).toMatch(/^at least/));
+  it('"maximum 30k" still reads "up to"', () => expect(label('Budget maximum 30k', '30k', '30k')).toMatch(/^up to/));
+});
+
+describe('a quote may not start or stop inside a number', () => {
+  const st = (text: string, span: string, raw: string) => decision(analyze(text, proposal('website', [item('i1', 'budget', 'confirmed', 'budget', [span], { value: ['money', raw] })])), 'budget').status;
+  for (const [text, span] of [['Budget 1.5 lakh', '5 lakh'], ['Budget 1.5 crore', '5 crore'], ['Budget ₹1,50,000', '₹1'], ['Budget ₹2,50,000', '50,000'], ['Budget ₹25 lakh', '₹25']])
+    it(`"${span}" taken out of "${text}" is not accepted`, () => expect(st(text, span, span)).not.toBe('confirmed'));
+  it('a whole amount is still fine', () => expect(st('Budget ₹25 lakh', '₹25 lakh', '₹25 lakh')).toBe('confirmed'));
+  it('a value typed "list" is still checked as money', () => {
+    const r = analyze('Budget 1.5 lakh', proposal('website', [item('i1', 'budget', 'confirmed', 'budget', ['Budget 1.5 lakh'], { value: ['list' as never, '5 lakh'] })]));
+    expect(decision(r, 'budget').status).toBe('unclear');
+  });
+});
+
+describe('a long paste never ends on a number, a currency sign or a multiplier', () => {
+  it('"₹15 lakh" cut after "₹15" is dropped whole', () => {
+    const clipped = clipForAnalysis('a'.repeat(5988) + '\nBudget: ₹15 lakh', 6000);
+    expect(clipped).not.toMatch(/₹15/);
+    expect(analyze(clipped, null).decisions.find((d) => d.id === 'budget')?.status).not.toBe('confirmed');
+  });
+  it('"1 lakh 50 thousand" cut after "1 lakh" is dropped whole', () => {
+    expect(clipForAnalysis('a'.repeat(5985) + '\nBudget: 1 lakh 50 thousand', 6000)).not.toMatch(/lakh/);
+  });
 });

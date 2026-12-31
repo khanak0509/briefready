@@ -5,8 +5,19 @@
  */
 export function clipForAnalysis(text: string, max: number): string {
   if (text.length <= max) return text;
-  const cut = text.slice(0, max);
-  if (/\s/.test(text[max])) return cut; // the cut already falls on a space or line break
-  const back = Math.max(cut.lastIndexOf(' '), cut.lastIndexOf('\n'), cut.lastIndexOf('\t'));
-  return back > max - 200 ? cut.slice(0, back) : cut; // no break nearby: a plain cut, as before
+  let out = text.slice(0, max);
+  if (!/\s/.test(text[max])) {
+    const back = Math.max(out.lastIndexOf(' '), out.lastIndexOf('\n'), out.lastIndexOf('\t'));
+    if (back > max - 200) out = out.slice(0, back); // no break nearby: a plain cut
+  }
+  // Whatever follows the cut is unread, so a number at the very end may have lost its multiplier ("₹15" of "₹15 lakh",
+  // "1 lakh" of "1 lakh 50 thousand"). Trailing numbers, currency signs, multipliers and joining words are dropped too.
+  const TAIL = /^(?:[₹$€£]|rs\.?|inr|usd|[₹$€£]?\d[\d,.]*[a-z]*|lakhs?|lacs?|crores?|thousand|hazaa?r|million|k|cr|l|to|se|and|or|ya|[-–—\/])$/i;
+  for (;;) {
+    out = out.replace(/\s+$/, '');
+    const m = out.match(/(\S+)$/);
+    if (!m || !TAIL.test(m[1])) break;
+    out = out.slice(0, out.length - m[1].length);
+  }
+  return out;
 }
