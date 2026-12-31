@@ -217,3 +217,14 @@ describe('more wrong-Confirmed cases from the third outside review (controlled p
     expect(analyze('Need a site.\nDeadline: 12 Jan / 18 Jan', null).decisions.find((d) => d.id === 'deadline')?.status).not.toBe('confirmed');
   });
 });
+
+describe('a sign-off never swallows the requirements written after it', () => {
+  it('"Thanks,\nNo online payments.\nLaunch 15 Jan." stays readable', () => {
+    const text = 'Need a website.\nThanks,\nNo online payments.\nLaunch 15 Jan.';
+    expect(maskNoise(text).masked).toBe(text);
+  });
+  it('a real signature is still masked', () => {
+    const { masked } = maskNoise('Need a site.\nRegards,\nRahul Shah\nSales Manager | Acme\nrahul@acme.in | +91 99999 11111');
+    expect(masked).not.toMatch(/Rahul|Acme|99999/);
+  });
+});

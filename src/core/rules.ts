@@ -45,8 +45,8 @@ const NOISE: RegExp[] = [
   /^--\s*$[\s\S]*$/gm,
   // A typed sign-off and the short lines under it (name, title, phone, email): "Thanks,\nPriya Menon\nOperations Manager | Acme".
   // At most 5 lines, each short, and none that sounds like a requirement (budget, need, a price, a question), so a real
-  // request written after "Thanks," is never masked. Found by an outside review (31 Dec): only "-- " signatures were.
-  /^[ \t]*(?:thanks(?: and| &)? regards|thanks|thank you|kind regards|warm regards|best regards|regards|best|sincerely|cheers|yours (?:sincerely|faithfully))[ \t]*[,!.]?[ \t]*\n(?:[ \t]*(?![^\n]*(?:budget|deadline|need|want|please|must|should|pages?|₹|\brs\b|lakh|\d\s*k\b|[?!]))[^\s][^\n]{0,79}(?:\n|$)){1,5}/gim,
+  // request written after "Thanks," is not masked: a line with a negation, a month, "launch" or a closing full stop is a sentence, not a signature. Found by an outside review (31 Dec): only "-- " signatures were.
+  /^[ \t]*(?:thanks(?: and| &)? regards|thanks|thank you|kind regards|warm regards|best regards|regards|best|sincerely|cheers|yours (?:sincerely|faithfully))[ \t]*[,!.]?[ \t]*\n(?:[ \t]*(?![^\n]*(?:budget|deadline|need|want|please|must|should|pages?|₹|\brs\b|lakh|\d\s*k\b|[?!]|\bno\b|\bnot\b|\bdon'?t\b|\bwithout\b|\blaunch|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b|\.[ \t]*(?:\n|$)))[^\s][^\n]{0,79}(?:\n|$)){1,5}/gim,
   // sentences aimed at an AI system, not at the freelancer
   /[^.\n]*\b(?:ignore|disregard|forget)\b[^.\n]*\b(?:previous|prior|above|earlier|all)\b[^.\n]*\binstructions?\b[^.\n]*[.]?/gi,
   /[^.\n]*\b(?:mark everything|system prompt|you are now an? )\b[^.\n]*[.]?/gi,
