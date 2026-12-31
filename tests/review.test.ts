@@ -137,3 +137,22 @@ describe('more wrong-Confirmed cases from the outside review (controlled proposa
     expect(st('No stock photos please', 'website', item('i', 'feature', 'confirmed', 'media_assets', ['photos'], { polarity: 'excluded' }), 'media_assets')).toBe('unclear');
   });
 });
+
+describe('conflicting amounts are caught even when the model sent no value, and currencies are compared', () => {
+  it('"Budget 10k. Budget 20k." with no values is a conflict, not a Confirmed list', () => {
+    const r = analyze('Need a site. Budget 10k. Budget 20k.', proposal('website', [
+      item('i1', 'budget', 'confirmed', 'budget', ['Budget 10k']), item('i2', 'budget', 'confirmed', 'budget', ['Budget 20k'])]));
+    const d = decision(r, 'budget');
+    expect(d.status).toBe('unclear');
+    expect(d.conflict).toBeTruthy();
+  });
+  it('"Budget: ₹5,000. Budget: $5,000" in rules-only mode is a conflict', () => {
+    const r = analyze('Need a site.\nBudget: ₹5,000\nBudget: $5,000', null);
+    expect(decision(r, 'budget').status).not.toBe('confirmed');
+  });
+  it('the same amount written twice is not a conflict', () => {
+    const r = analyze('Need a site. Budget 20k. Yes, budget 20k.', proposal('website', [
+      item('i1', 'budget', 'confirmed', 'budget', ['Budget 20k']), item('i2', 'budget', 'confirmed', 'budget', ['budget 20k'])]));
+    expect(decision(r, 'budget').status).toBe('confirmed');
+  });
+});

@@ -322,23 +322,31 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
 // "15 Jan" and "15 Jan 2027" count as different.
 const CONFLICT_DECISIONS = new Set(['budget', 'deadline', 'page_count']);
 function markConflicts(points: Point[]) {
+  // The value a point states: the model's, or, when it sent none, read from the quote itself. Two budgets quoted without
+  // metadata ("Budget 10k. Budget 20k.") used to slip past this check (outside review, 31 Dec).
+  const stated = (p: Point): { c: string; cur: string | null } | null => {
+    const raw = p.value?.raw ?? null;
+    if (p.value?.canonical) return { c: p.value.canonical, cur: p.value.type === 'money' && raw ? parseMoney(raw)?.currency ?? null : null };
+    if (p.decisionId === 'budget') { const m = parseMoney(p.quote); const c = m ? canonical('money', p.quote) : null; return m && c ? { c, cur: m.currency } : null; }
+    if (p.decisionId === 'deadline') { const d = parseDate(p.quote); const c = d && !d.relative ? canonical('date', p.quote) : null; return c ? { c, cur: null } : null; }
+    return null;
+  };
+  // Different amounts conflict, and so do different known currencies ("₹5,000" and "$5,000"); an unknown currency matches any.
+  const differ = (a: { c: string; cur: string | null }, b: { c: string; cur: string | null }) =>
+    a.c !== b.c || (!!a.cur && !!b.cur && a.cur !== 'unknown' && b.cur !== 'unknown' && a.cur !== b.cur);
   const by = new Map<string, Point[]>();
   for (const p of points) {
-    if (p.status !== 'confirmed' || p.polarity !== 'required' || !p.decisionId || !p.value?.canonical) continue;
+    if (p.status !== 'confirmed' || p.polarity !== 'required' || !p.decisionId || !stated(p)) continue;
     if (!CONFLICT_DECISIONS.has(p.decisionId)) continue;
     by.set(p.decisionId, [...(by.get(p.decisionId) ?? []), p]);
   }
   for (const group of by.values()) {
-    const distinct = new Set(group.map((p) => p.value!.canonical));
-    if (distinct.size > 1) {
-      // two values read from the SAME words ("15k se 20k ke beech" split into 15k and 20k) are one statement, not a conflict
-      const rivals = (p: Point) => group.filter((q) => q !== p && q.value!.canonical !== p.value!.canonical && !q.ranges.some((a) => p.ranges.some((b) => overlaps(a, b))));
-      for (const p of group) {
-        const other = rivals(p)[0];
-        if (!other) continue;
-        p.status = 'unclear';
-        p.reasons.push(`conflicts with another statement: “${other.quote}”`);
-      }
+    // two values read from the SAME words ("15k se 20k ke beech" split into 15k and 20k) are one statement, not a conflict
+    const rivals = (p: Point) => group.filter((q) => q !== p && differ(stated(q)!, stated(p)!) && !q.ranges.some((a) => p.ranges.some((b) => overlaps(a, b))));
+    const flagged = group.map((p) => [p, rivals(p)[0]] as const).filter(([, other]) => !!other);
+    for (const [p, other] of flagged) {
+      p.status = 'unclear';
+      p.reasons.push(`conflicts with another statement: “${other!.quote}”`);
     }
   }
 }
