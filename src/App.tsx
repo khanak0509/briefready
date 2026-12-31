@@ -183,6 +183,8 @@ export default function App() {
       setPhase('done');
       showResultOnPhone();
       // Tester 2 waited 17 s while the banner said 4.1 s (model time only), so both numbers are shown now.
+      // A reply with no items at all is not a result: say so, instead of a green "merged" banner above an empty review.
+      if (reply.proposal.items.length === 0) { setBanner({ kind: 'warn', msg: 'The model found no points it could quote in this text, so only the rule checks apply. Add detail or rephrase, then press Analyse again.' }); return; }
       setBanner({ kind: over ? 'warn' : 'model', msg: `Model result merged (${reply.cached ? 'cached' : `model ${(reply.ms / 1000).toFixed(1)} s`}, ${((Date.now() - t0) / 1000).toFixed(1)} s in total). Every quote was checked against your text.${over}` });
     } catch (e) {
       if (abortRef.current !== ctl) return;
@@ -450,8 +452,8 @@ export default function App() {
                       <div className="text-[12.5px] text-ink-3 truncate">{sample ? sample.hint : 'The client\'s message, with the proof underlined'}</div>
                     </div>
                     <div className="ml-auto flex items-center gap-2">
-                      <label className={cn('hidden sm:flex items-center gap-1.5 text-[12.5px] text-ink-3', fresh && 'sm:hidden')}>
-                        Type
+                      <label className={cn('flex items-center gap-1.5 text-[12.5px] text-ink-3', fresh && 'hidden')}>
+                        <span className="hidden sm:inline">Type</span>
                         <select aria-label="Project type" value={typeSel} disabled={loading} onChange={(e) => changeType(e.target.value as ProjectType | 'auto')}
                           className="h-7 rounded-md border border-line bg-canvas px-1.5 text-[13px] text-ink">
                           <option value="auto">Auto ({TYPE_LABEL[result.projectType]})</option>
