@@ -184,7 +184,10 @@ const NOT_COUNT = `(?!${UNIT}|[\\d.,]*(?:k|l)\\b)`;
 const DAYS_IN = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 /** Drops impossible dates (31 Feb) instead of returning them. */
 function valid(d: DateVal): DateVal | null {
-  const ok = (day?: number, month?: number) => day === undefined || (day >= 1 && day <= (month ? DAYS_IN[month - 1] ?? 0 : 31));
+  // With a year written, February has 28 or 29 days; without one we cannot tell, so 29 Feb stays possible.
+  const leap = d.year === undefined || (d.year % 4 === 0 && (d.year % 100 !== 0 || d.year % 400 === 0));
+  const ok = (day?: number, month?: number) =>
+    day === undefined || (day >= 1 && day <= (month === 2 && !leap ? 28 : month ? DAYS_IN[month - 1] ?? 0 : 31));
   if (d.month !== undefined && (d.month < 1 || d.month > 12)) return null;
   return ok(d.day, d.month) && ok(d.endDay, d.endMonth ?? d.month) ? d : null;
 }
