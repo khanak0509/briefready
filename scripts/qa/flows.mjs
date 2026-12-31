@@ -31,7 +31,9 @@ await clickText('reset'); await sleep(200);
 ok('reset restores the original value', (await page.evaluate(() => document.querySelector('textarea[aria-label="Budget"]')?.value)) === before);
 // copy
 await clickText('Copy for WhatsApp'); await sleep(500);
-ok('copy shows a confirmation toast', await page.evaluate(() => /copied|Copy failed/.test(document.body.innerText)));
+// strict: a "Copy failed" toast is a failure, and the clipboard must hold the WhatsApp message
+ok('copy succeeds and says so', await page.evaluate(() => /copied/i.test(document.body.innerText) && !/Copy failed/.test(document.body.innerText)));
+ok('the clipboard holds the questions message', await page.evaluate(async () => { try { return /^Hi/.test(await navigator.clipboard.readText()); } catch { return null; } }) !== false);
 // keep local
 await clickText('Edit'); await sleep(200);
 await page.evaluate(() => [...document.querySelectorAll('label')].find((l) => /Keep in my browser/.test(l.textContent))?.querySelector('input')?.click());
