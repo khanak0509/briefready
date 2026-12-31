@@ -475,3 +475,62 @@ describe('the last review: direction, ranges, conditions, masking and questions'
     expect(decision(r, 'media_assets').status).toBe('unclear');
   });
 });
+
+// ---- the final outside review (31 Dec, night): multiline values, partial quotes, limit words, offers, questions, approximations
+describe('the final review: multiline values, partial quotes and offers', () => {
+  const line = (r: ReturnType<typeof analyze>, d: string) => buildBrief(r).find((x) => x.decisionId === d)!;
+  const model = (text: string, d: string, type: 'money' | 'number' | 'date', spans: string[], raw: string | null, pol: 'required' | 'excluded' = 'required', kind: 'constraint' | 'feature' = 'constraint') =>
+    line(analyze(text, proposal('website', [item('i1', kind, 'confirmed', d, spans, { polarity: pol, value: raw ? [type, raw] : undefined })])), d);
+
+  it('rules-only: a unit, a hedge or a note on the next line belongs to the value', () => {
+    for (const t of ['Budget: ₹15\nlakh', 'Budget: ₹1\ncrore', 'Budget: ₹15\nलाख', 'Budget: 25k\nnot final', 'Budget: 30k\n(last project)'])
+      expect(line(analyze(t, null), 'budget').status, t).toBe('unclear');
+    expect(line(analyze('Deadline: 12 Jan 2027\nmaybe', null), 'deadline').status).toBe('unclear');
+  });
+  it('rules-only: a clean labelled value followed by another label is still Confirmed', () => {
+    expect(line(analyze('Budget: 30k\nDeadline: 12 Jan 2027', null), 'budget').status).toBe('confirmed');
+    expect(line(analyze('Budget: 30k\nDeadline: 12 Jan 2027', null), 'deadline').status).toBe('confirmed');
+    expect(line(analyze('Budget: ₹15 lakh\nPages: Home, About', null), 'budget').status).toBe('confirmed');
+  });
+  it('a range is found around the quote, not only inside it', () => {
+    for (const t of ['Need 5-7 pages', 'Need 5 to 7 pages', 'Need between 5 and 7 pages', 'Need 5 or 7 pages'])
+      expect(model(t, 'page_count', 'number', ['7 pages'], '7').status, t).toBe('unclear');
+    expect(model('Need 7 pages and 2 or 3 revisions', 'page_count', 'number', ['7 pages'], '7').status).toBe('confirmed');
+  });
+  it('a date quoted without its year is still checked against that year', () => {
+    expect(model('Deadline 29 Feb 2027', 'deadline', 'date', ['29 Feb'], '29 Feb').status).toBe('unclear');
+    expect(model('Deadline 29 Feb 2028', 'deadline', 'date', ['29 Feb'], '29 Feb').status).toBe('confirmed');
+  });
+  it('a limit word about another number does not label the budget', () => {
+    expect(model('Need at least 5 pages and budget ₹30,000.', 'budget', 'money', ['₹30,000'], '₹30,000').text).toBe('₹30,000');
+    expect(model('Need a website in under 2 weeks with a budget of ₹30,000.', 'budget', 'money', ['₹30,000'], '₹30,000').text).toBe('₹30,000');
+    expect(model('Budget of at most ₹30,000.', 'budget', 'money', ['₹30,000'], '₹30,000').text).toBe('up to ₹30,000');
+    expect(model('Minimum budget ₹30,000', 'budget', 'money', ['₹30,000'], '₹30,000').text).toBe('at least ₹30,000');
+  });
+  it('a conditional higher budget is found whatever the model quoted', () => {
+    expect(model('Budget 40k, can stretch to 50k if needed.', 'budget', 'money', ['Budget 40k, can stretch to 50k if needed'], '40k').status).toBe('unclear');
+    expect(model('Budget 40k, can stretch to 50k if needed.', 'budget', 'money', ['Budget 40k'], '40k').status).toBe('unclear');
+    expect(model('Budget 40k. Can stretch to 50000 if needed.', 'budget', 'money', ['40k'], '40k').status).toBe('unclear');
+  });
+  it('a correction in the next sentence beats the first amount', () => {
+    expect(model('Budget 40k. Actually make that 50k.', 'budget', 'money', ['40k'], '40k').status).toBe('unclear');
+    expect(model('Budget 40k. Final budget 50k.', 'budget', 'money', ['40k'], '40k').status).toBe('unclear');
+  });
+  it('a payment schedule or a delivery year is not a second budget', () => {
+    expect(model('Budget 40k. We can pay ₹5,000 in advance.', 'budget', 'money', ['40k'], '40k').status).toBe('confirmed');
+    expect(model('Budget 40k. Final delivery by 12 January 2027.', 'budget', 'money', ['40k'], '40k').status).toBe('confirmed');
+  });
+  it('"ke aas paas" and "give or take" make an amount approximate', () => {
+    expect(model('Budget 30k ke aas paas hai', 'budget', 'money', ['30k'], null).status).toBe('unclear');
+    expect(model('Budget 30k give or take', 'budget', 'money', ['30k'], null).status).toBe('unclear');
+  });
+  it('a question that proposes a number does not settle it, a statement followed by a question does', () => {
+    expect(model('Is the budget 40k?', 'budget', 'money', ['40k'], '40k').status).toBe('unclear');
+    expect(model('Can we do 5 pages?', 'page_count', 'number', ['5 pages'], '5').status).toBe('unclear');
+    expect(model('Budget is 40k, is that OK?', 'budget', 'money', ['40k'], '40k').status).toBe('confirmed');
+    expect(model('We want 5 pages. Can you start Monday?', 'page_count', 'number', ['5 pages'], '5').status).toBe('confirmed');
+  });
+  it('"no photos of people" refuses one kind of photo, not all of them', () => {
+    expect(model('No photos of people please', 'media_assets', 'number', ['No photos of people please'], null, 'excluded', 'feature').status).toBe('unclear');
+  });
+});

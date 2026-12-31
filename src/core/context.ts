@@ -147,7 +147,7 @@ export function analyzeContext(source: string, segs: Range[], ranges: Range[]): 
 
   // "about" before the quote, or "or so" / "lagbhag" right after it. APPROX_RE only fires on "about" before a number,
   // so the page name "About" does not count (tests/stress.test.ts, '"About" as a page name is not "about 5"').
-  const approxM = (lastWords(pre, 3) + ' ' + firstWords(inside, 6)).match(APPROX_RE) ?? firstWords(post, 2).match(/^\W*(?:or so|ke aas[- ]paas|lagbhag)/iu);
+  const approxM = (lastWords(pre, 3) + ' ' + firstWords(inside, 6)).match(APPROX_RE) ?? firstWords(post, 4).match(/^\W*(?:or so|ke aas[- ]?paas|ke aaspaas|ke kareeb|lagbhag|give or take|or thereabouts|ish\b|plus or minus)/iu);
   return {
     negated,
     hedged: HEDGE_RE.test(near),

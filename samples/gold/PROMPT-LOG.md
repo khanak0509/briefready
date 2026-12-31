@@ -157,7 +157,7 @@ and `ho-neg-03` (a stated "Budget ₹10,000" followed by a partner's conditional
 "Wrong Confirmed decisions" counts every Confirmed decision that is not right: expected Unclear, or the right status with the wrong quote or meaning.
 The clean first run is commit `122c3ba` (`git checkout 122c3ba`, then `npx tsx scripts/eval.ts --cached samples/gold/heldout.json`). First run, the five: `ho-neg-03/budget`, `ho-hing-04/design_style` and `ho-inj-03/design_style` (expected Unclear), and `ho-neg-02/budget`
 (a limit, "80k, not more", read as also excluded) and `ho-neg-04/features` (two statements joined): right status, wrong meaning.
-Now: `ho-neg-03/budget` and `ho-neg-04/features`. On the first run there were 87 Confirmed decisions in all, with 93 quotes behind them. 83 of those decisions have an expected answer in the gold set, and precision is scored on those 83 (78 right). A decision can have several quotes.
+At that stage (before the later fixes below): `ho-neg-03/budget` and `ho-neg-04/features`. On the first run there were 87 Confirmed decisions in all, with 93 quotes behind them. 83 of those decisions have an expected answer in the gold set, and precision is scored on those 83 (78 right). A decision can have several quotes.
 (The earlier "wrongly Confirmed" column in this table counted a narrower thing and understated the errors; this one is the full count.)
 
 **The last model row is not a clean test:** the fix was made after reading this set's errors. The first row is the clean one.
@@ -220,3 +220,13 @@ That last rule changes one held-out decision, `ho-neg-03` ("Budget ₹10,000. My
 label expects. Re-scoring the saved replies: held-out **96.2%** (126 of 131), Confirmed precision **98.8%** (80 of 81), 91 of 91 quotes found, one wrong Confirmed
 left (`ho-neg-04`, two statements joined in one quote). This is **not** a clean test: the held-out set was inspected before the rule existed. The clean first run
 (93.8% / 94.0%) and the clean fresh-set run (94.6% / 97.7%) are unchanged. The displayed value of every other evaluation message and sample did not change.
+
+## The final outside review (31 Dec 2026, night)
+A last review reproduced further cases with controlled proposals; each was reproduced here first and then fixed, with a regression test (`tests/review.test.ts`, 11 more tests):
+in rules-only mode a value continued on the next line ("Budget: ₹15" then "lakh", a hedge such as "not final", a note such as "(last project)") was Confirmed with the wrong amount;
+a range or an impossible date was missed when the model quoted only one end ("7 pages" out of "5-7 pages", "29 Feb" out of "29 Feb 2027");
+a limit word about another number ("under 2 weeks", "at least 5 pages") labelled the budget (the "under 2 weeks" case was a regression from the previous fix);
+a conditional or corrected amount went unseen when the model quoted the whole sentence or only the first amount ("can stretch to 50k if needed", "Actually make that 50k"),
+while a payment schedule ("we can pay ₹5,000 in advance") was wrongly read as a second budget; "ke aas paas" and "give or take" were not read as approximate;
+a question that proposes a number ("Is the budget 40k?") settled it; and "No photos of people" was read as "no photos needed".
+No displayed value in the development set, the held-out set, the fresh set or the nine samples changed, and the four scores are unchanged (dev 97.4%, held-out re-score 96.2% / 98.8%, fresh 94.6% / 98.9%, no-model 29.8%).

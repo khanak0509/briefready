@@ -158,9 +158,8 @@ export default function App() {
     setAnalysedText(text); setSampleId(null); setEditing(false); setHero(false); setDraftOffer(null);
     setActive([]); setActiveDecision(null); setProposal(null);
     setResult(analyze(t, null, { projectType: effectiveType })); // rules only for now: no model, no network
-    // Anything past MAX is dropped before it reaches the checker, so a budget or deadline written there shows up as Missing
-    // and gets asked again. Saying "only the first 6,000 were used" in a green banner was too easy to miss (Nayan's
-    // break-it test, a 6,493-character message ending in the budget): the banner is now yellow and says what was lost.
+    // Text over MAX never gets here: run() refuses it above (a cut can land inside a number). `over` stays empty and is kept only as a
+    // defensive fallback for a caller that bypasses that check.
     const over = text.length > MAX ? ` WARNING: only the first ${t.length.toLocaleString()} of your ${text.length.toLocaleString()} characters were read. The last ${(text.length - clipForAnalysis(text, MAX).length).toLocaleString()} were NOT analysed, so anything written there (a budget, a deadline) will wrongly show as Missing. Shorten the text or split it.` : '';
     if (keepLocal) {
       // "Keep in my browser": return before fetchProposal, so tests/ui.test.tsx 'keep-in-browser never calls the network'

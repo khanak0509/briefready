@@ -78,7 +78,7 @@ Not an outside user, but the same method: 14 messages against the live endpoint,
 | "Budget sava lakh hai" showed "the value could not be read" | **real** | "sava" (+ a quarter) and "paune" (- a quarter) are read, so "sava lakh" is 1.25 lakh |
 | "Website with 5-7 pages" was Confirmed as "5-7" | **real, our call** | a page or revision range is Unclear ("a range, not a number yet"). A budget range stays Confirmed on purpose: it is an amount the client stated |
 | "By Jan 31st": the model said Unclear and the UI explained it as "no exact date given", which is false | real (wrong explanation) | the explanation now says the model was unsure about the wording although the date reads as exact. The status stays Unclear on purpose: code never upgrades a doubt. Why the model hesitated is a prompt question |
-| A 6,493-character message lost its budget and deadline (written after character 6,000) with only a small note | **real** | a yellow warning in the editor and in the banner says how many characters were not read and what that does to the result |
+| A 6,493-character message lost its budget and deadline (written after character 6,000) with only a small note | **real** | a message over 6,000 characters is now refused with a clear message (how many characters over, shorten or split) instead of being trimmed, because a trim can land between a number and its unit |
 
 ## Teammate break-it test (Pankaj Parmar, 30 Dec 2026, on the live site)
 27 made-up messages sent to the live endpoint; the bad ones were opened in the real page. The four examples we asked for

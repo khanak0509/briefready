@@ -5,7 +5,7 @@ import { extract as realExtract, LlmError } from '../src/server/llm.js';
 
 declare const process: { env: Record<string, string | undefined> };
 
-export const MAX_CHARS = 6000; // the UI cuts at the same length, so only other callers can hit this
+export const MAX_CHARS = 6000; // the UI refuses longer text, so only other callers can hit this
 const CACHE_MS = 60 * 60 * 1000;
 const CACHE_SIZE = 300;
 

@@ -100,7 +100,7 @@ We wrote 40 client messages (clear, vague, negated, Hinglish, with hidden instru
 | held-out, re-scored after fixing what it exposed* | 25 / 131 | 96.2% (126 of 131) | 91 of 91 |
 | **fresh set, first and only run** (written after the held-out set was inspected; labels AI-drafted, then reviewed blind by two teammates) | 25 / 112 | **94.6%** (106 of 112), precision 97.7%; 95.5% and 98.9% under the reviewed labels | 105 of 105 |
 
-\*Not a clean test any more: after reading its mistakes (and after outside reviews) we fixed the checker several times and corrected two labels. The first held-out row is the clean one; every step is in [`samples/gold/PROMPT-LOG.md`](samples/gold/PROMPT-LOG.md), and the command below prints the last row.
+\*Not a clean test any more: after reading its mistakes (and after outside reviews) we fixed the checker several times and corrected two labels. The first held-out row is the clean one; every step is in [`samples/gold/PROMPT-LOG.md`](samples/gold/PROMPT-LOG.md), and the command below prints the re-scored held-out row.
 
 Things we would rather you hear from us:
 
@@ -143,7 +143,7 @@ npx tsx scripts/bench-models.ts gpt-5.4-mini gpt-4o-mini          # why we chose
 ```
 
 **Stack:** React 19 + TypeScript (Vite), Tailwind CSS v4, one shared pure-TypeScript core (browser, server and tests run the *same* code), zod, a Vercel serverless function in Mumbai, Vitest. The model is `gpt-5.4-mini` ([why](docs/MODEL-BENCHMARK.md)).
-**Server safeguards:** exact-host origin check, 6,000-character limit, cache, daily call cap, 20 s model budget with fallbacks, `GET /api/health` (never shows keys).
+**Server safeguards:** origin check, 6,000-character limit, cache, daily call cap, 20 s model budget with fallbacks, `GET /api/health` (never shows keys).
 **Privacy:** no accounts and no database. The server keeps recent results in memory for up to an hour (a cache), and a draft of your request stays in your browser only. Text goes to the model provider unless you tick **Keep in my browser**.
 
 ```
@@ -171,7 +171,7 @@ Who did what, commit by commit: [`CONTRIBUTIONS.md`](CONTRIBUTIONS.md).
 | Confirmed precision at least 95% | **Missed** on the first held-out run (94.0%, 78 of 83); 98.8% after fixes, which is not a clean test |
 | Zero unsupported assertions | **Missed**: 4 on the first run, 1 after fixes (wrong Confirmed decisions, counting every kind: 5, now 1) |
 | Missing recall at least 85% | 100% |
-| Macro-F1 at least 85% | 92.2% on the first run, 94.3% now |
+| Macro-F1 at least 85% | 92.2% on the first run, 95.1% now |
 | Median paste-to-copy under two minutes | Not measured |
 | Atomic requirement and span evaluation | Not done: we score selected decisions per request, not every requirement |
 

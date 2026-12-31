@@ -206,7 +206,8 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
   { status = 'unclear'; reasons.push('the client says they do not have this yet, so who provides it is still open'); }
   // "No stock photos please" refuses one kind of image. The client still needs photos, so the decision is open, not "Not needed".
   const mediaClause = (() => { const c = clauseAt(segs, ranges[0].start); return source.slice(Math.min(c.start, ranges[0].start), Math.max(c.end, ranges[ranges.length - 1].end)); })();
-  if (decisionId === 'media_assets' && polarity === 'excluded' && (/\b(?:stock|generic|clip ?art|free|template|watermark(?:ed|s)?|low[- ]res\w*|blurry|copyrighted|ai[- ]generated|ai)\b/i.test(mediaClause) || /\bno\s+(?!the\b|any\b|all\b|more\b)[a-z]+\s+(?:photos?|images?|pictures?|videos?)\b/i.test(mediaClause))) {
+  if (decisionId === 'media_assets' && polarity === 'excluded' && (/\b(?:stock|generic|clip ?art|free|template|watermark(?:ed|s)?|low[- ]res\w*|blurry|copyrighted|ai[- ]generated|ai)\b/i.test(mediaClause) || /\bno\s+(?!the\b|any\b|all\b|more\b)[a-z]+\s+(?:photos?|images?|pictures?|videos?)\b/i.test(mediaClause)
+    || /\b(?:photos?|images?|pictures?|videos?)\s+(?:of|with|showing)\s+(?:people|persons?|humans?|faces?|children|kids|models?|employees|staff|customers|animals|cars|food)\b/i.test(mediaClause))) {
     polarity = 'required'; status = 'unclear'; reasons.push('the client refuses one kind of image, not all media: ask who provides the photos');
   }
   if (decisionId === 'media_assets' && status === 'confirmed' && polarity === 'required'
@@ -229,6 +230,15 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
   if (['media_assets', 'content_text', 'hosting_domain'].includes(decisionId ?? '') && status === 'confirmed' && polarity === 'required'
       && /^[^.!?\n]*\?/.test(source.slice(ranges[ranges.length - 1].end))) {
     status = 'unclear'; reasons.push('this is a question, not a statement');
+  }
+  // "Is the budget 40k?", "Can we do 5 pages?": a question that proposes a number is not a statement of it.
+  if (['budget', 'deadline', 'page_count', 'revisions'].includes(decisionId ?? '') && status === 'confirmed' && polarity === 'required') {
+    const sStart = Math.max(source.lastIndexOf('.', ranges[0].start), source.lastIndexOf('!', ranges[0].start), source.lastIndexOf('?', ranges[0].start), source.lastIndexOf('\n', ranges[0].start)) + 1;
+    const sEnd = source.slice(ranges[ranges.length - 1].end).search(/[.!?\n]/);
+    if (sEnd !== -1 && source[ranges[ranges.length - 1].end + sEnd] === '?'
+        && /^\s*(?:is|are|can|could|will|would|do|does|did|should|shall|what|how|which|kya|kitna|kitne|kaun)\b/i.test(source.slice(sStart, ranges[0].start))) {
+      status = 'unclear'; reasons.push('this is a question, not a statement');
+    }
   }
   // A number is not a page name ("20 products" is not a list of pages).
   if (decisionId === 'page_names' && status === 'confirmed' && /^\s*\d/.test(quoteText)) { status = 'unclear'; reasons.push('a number is not a list of pages'); }
@@ -286,7 +296,9 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
         (value.type === 'money' && !parseMoney(value.raw!)) ||
         (value.type === 'number' && parseNumber(value.raw!) === null) ||
         (value.type === 'date' && !parseDate(value.raw!));
+      const yearTail = value.type === 'date' && !/\d{4}/.test(value.raw!) ? (source.slice(ranges[ranges.length - 1].end).match(/^[ ,]*(?:of\s+)?\d{4}\b/)?.[0] ?? '') : '';
       if (bad) { status = 'unclear'; reasons.push('the value could not be read'); }
+      else if (yearTail && !parseDate(`${value.raw!} ${yearTail.replace(/^[ ,]*(?:of\s+)?/, '')}`)) { status = 'unclear'; reasons.push('not a real calendar date'); }
       else if (value.type === 'date' && isRelativeDate(value.raw!)) {
         status = 'unclear'; reasons.push('a relative date; ask for the actual date');
       }
@@ -306,7 +318,9 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
         const lineStart = source.lastIndexOf('\n', qs) + 1;
         const beforeAll = source.slice(Math.max(lineStart, qs - 40), qs);
         const cutB = [...beforeAll.matchAll(/[.!?;।,]\s/g)].pop(); // the clause: "at least 5 pages, budget ₹30,000" has no floor on the budget
-        const before = cutB ? beforeAll.slice(cutB.index! + cutB[0].length) : beforeAll;
+        const clauseBefore = cutB ? beforeAll.slice(cutB.index! + cutB[0].length) : beforeAll;
+        // "at least 5 pages and budget ₹30,000", "under 2 weeks with a budget of ₹30,000": a number in between means the limit word belongs to that number
+        const before = clauseBefore.slice(Math.max(0, clauseBefore.search(/\d(?=[^\d]*$)/) + 1));
         const afterAll = source.slice(qe, qe + 40);
         const cutA = afterAll.search(/[.!?;।]\s|\n/);
         const after = cutA === -1 ? afterAll : afterAll.slice(0, cutA);
@@ -351,7 +365,8 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
   // "5-7 pages": the quote itself is a range even when the model reported only one end as the value.
   const NW = '(?:\\d+|one|two|three|four|five|six|seven|eight|nine|ten|ek|do|teen|char|paanch|panch|chhe|saat|aath|nau|das)';
   if (['page_count', 'revisions'].includes(decisionId ?? '') && status === 'confirmed'
-      && (new RegExp(`\\b${NW}\\s*(?:-|–|—|to|se|से|ya|या|or|and|और)\\s*${NW}\\b`, 'iu').test(quoteText) || /\bbetween\b/i.test(quoteText) || /\d\s*\/\s*\d/.test(quoteText))) {
+      && (new RegExp(`\\b${NW}\\s*(?:-|–|—|to|se|से|ya|या|or|and|और)\\s*${NW}\\b`, 'iu').test(quoteText) || /\bbetween\b/i.test(quoteText) || /\d\s*\/\s*\d/.test(quoteText)
+        || rangeTouchesQuote(source, ranges[0].start, ranges[ranges.length - 1].end, NW))) {
     status = 'unclear'; reasons.push('a range, not a number yet: the client has not decided');
   }
 
@@ -438,19 +453,37 @@ function markConflicts(points: Point[], source: string) {
   const AMOUNT_TOK = String.raw`(?:(?:[₹$]|rs\.?\s*)\d[\d,.]*|\d{1,3}(?:,\d{2,3})+|\d[\d,.]*\s*(?:k\b|lakhs?|lacs?|crores?|thousand|hazaa?r))`;
   const COND = new RegExp(String.raw`\b(?:if|but|can (?:go|stretch|increase|extend)|stretch(?:ed)?|could go|agar|lekin|par|magar)\b[^.!?\n]{0,70}?${AMOUNT_TOK}`, 'i');
   const sentenceEnd = (at: number) => { const m = source.slice(at).search(/(?<![.…])[.!?।](?![.])\s|\n|$/); return at + (m === -1 ? 0 : m); };
+  const PLAIN = String.raw`\d{4,}(?:,\d{3})*`; // "can stretch to 50000": no unit, no currency sign
+  const ownAmount = (p: Point) => parseMoney(p.value?.raw ?? p.quote)?.amount ?? null;
   for (const p of budgetPts) {
     const last = p.ranges[p.ranges.length - 1];
-    const afterQuote = source.slice(last.end, sentenceEnd(last.end));
+    // Everything is read from the end of the budget's OWN amount, not from the end of the quote: the model may quote the whole
+    // sentence ("Budget 40k, can stretch to 50k if needed") or only "40k". Found by a final outside review (31 Dec).
+    const qText = source.slice(p.ranges[0].start, last.end);
+    const own = [...qText.matchAll(new RegExp(AMOUNT_TOK, 'gi'))][0];
+    const from = own ? p.ranges[0].start + own.index! + own[0].length : last.end;
+    const sentEnd = sentenceEnd(from);
+    const afterQuote = source.slice(from, sentEnd);
     // "12k... max 15 if it looks solid": a bare number after max / up to / stretch is thousands when the budget is in thousands
     const alt = afterQuote.match(/\b(?:max(?:imum)?|up ?to|upto|stretch(?:ed)?(?: to)?|can go (?:up )?to|could go (?:up )?to)\s*(?:₹|rs\.?\s*)?(\d[\d,.]*)(?![\d,.])\s*(k\b|lakhs?|lacs?|crores?|thousand|hazaa?r)?(?!\s*(?:days?|weeks?|months?|pages?|hours?|hrs?|revisions?|reels?|slides?|minutes?|mins?|seconds?|secs?|posts?|products?|people|users))/i);
     const altHigher = !!alt && (!!alt[2] || +alt[1].replace(/,/g, '') < 1000);
-    // The next sentence counts too, but only for an explicit "can / could ... stretch, go, spend, pay ..." with an amount:
-    // "Budget ₹40,000. We can stretch to ₹50,000 if needed."
-    const e1 = sentenceEnd(last.end);
+    // The next sentence counts too: a correction ("Actually make that 50k", "Final budget 50k") names any different amount; an offer
+    // ("We can stretch to 50k", "we can spend ₹15,000 if needed") names a higher one. A payment schedule ("pay ₹5,000 in advance") names neither.
+    const e1 = sentEnd;
     const rest = source.slice(e1).replace(/^[.!?।]+\s*/, '');
     const nextSentence = rest.slice(0, Math.max(0, rest.search(/(?<![.…])[.!?।](?![.])\s|\n|$/)));
-    const stretchNext = new RegExp(String.raw`\b(?:can|could|may|might|willing to|ready to)\s+(?:also\s+)?(?:stretch|go(?:\s+up)?|increase|extend|spend|pay|raise)\b[^.!?\n]{0,60}?${AMOUNT_TOK}`, 'i').test(nextSentence);
-    if (!COND.test(afterQuote) && !altHigher && !stretchNext) continue;
+    const ownAmt = ownAmount(p);
+    const amounts = (t: string, re: RegExp) => [...t.matchAll(re)].map((m) => parseMoney(m[1] ?? m[0])?.amount).filter((x): x is number => typeof x === 'number');
+    const NOT_YEAR = String.raw`(?!(?:19|20)\d\d\b)`;
+    const NUM = String.raw`((?:(?:[₹$]|rs\.?\s*)\d[\d,.]*|\d{1,3}(?:,\d{2,3})+|\d[\d,.]*\s*(?:k\b|lakhs?|lacs?|crores?|thousand|hazaa?r)|${NOT_YEAR}${PLAIN}))`;
+    const corrections = new RegExp(String.raw`\b(?:actually|make (?:it|that)|final (?:budget|amount|price|figure)|instead|i mean|scratch that|revised|new budget|correction|sorry)\b[^.!?\n]{0,40}?${NUM}`, 'gi');
+    const offers = new RegExp(String.raw`\b(?:stretch|can go|could go|go up to|increase|extend|raise|(?:can|could|may|might|willing to|ready to)\s+(?:also\s+)?(?:spend|pay))\b[^.!?\n]{0,50}?${NUM}[^.!?\n]{0,25}`, 'gi');
+    const differentCorrection = ownAmt !== null && amounts(nextSentence, corrections).some((a) => a !== ownAmt);
+    const higherOffer = ownAmt !== null && [...nextSentence.matchAll(offers)].some((m) => {
+      const a = parseMoney(m[1])?.amount;
+      return typeof a === 'number' && a > ownAmt && (!/(?:spend|pay)\s*$/i.test(m[0].split(m[1])[0]) || /\bif (?:needed|required|necessary|really)\b/i.test(m[0]));
+    });
+    if (!COND.test(afterQuote) && !altHigher && !differentCorrection && !higherOffer) continue;
     const rivals = budgetPts.filter((q) => q !== p && q.ranges[0].start >= last.end && q.ranges[0].start <= sentenceEnd(last.end));
     for (const q of [p, ...rivals]) {
       if (q.status !== 'confirmed') continue;
@@ -458,6 +491,17 @@ function markConflicts(points: Point[], source: string) {
       q.reasons.push(rivals.length ? `conflicts with another statement: “${(q === p ? rivals[0] : p).quote}”` : 'a second, higher amount is mentioned on a condition: ask which one is the budget');
     }
   }
+}
+
+/** "Need 5-7 pages" with only "7 pages" quoted: a range that overlaps the quote counts, wherever the model cut it. */
+function rangeTouchesQuote(source: string, qs: number, qe: number, NW: string): boolean {
+  const ws = Math.max(source.lastIndexOf('\n', qs) + 1, qs - 16);
+  const we = Math.min(qe + 16, (source.indexOf('\n', qe) + 1 || source.length + 1) - 1);
+  const win = source.slice(ws, we);
+  for (const m of win.matchAll(new RegExp(`\\b${NW}\\s*(?:-|–|—|to|se|से|ya|या|or|and|और)\\s*${NW}\\b`, 'giu'))) {
+    if (ws + m.index! < qe && ws + m.index! + m[0].length > qs) return true;
+  }
+  return false;
 }
 
 // ---------------------------------------------------------------- settle

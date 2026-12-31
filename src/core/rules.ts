@@ -189,6 +189,8 @@ export function ruleScan(source: string, segs: Range[], opts: { numbers: boolean
     const restAfter = nl === -1 ? '' : source.slice(nl + 1);
     const nextLine = restAfter.match(/^(?:[ \t]*\n)*([^\n]*)/)?.[0] ?? '';
     if (/^\s*(?:actually|no,? ?wait|wait|make it|change|instead|scratch|update|sorry|oops|correction|i mean|rather)/i.test(nextLine)) end = nl + 1 + nextLine.length;
+    // a unit, a hedge or a past-tense note on the next line belongs to the value ("₹15\nlakh", "25k\nnot final", "30k\n(last project)")
+    else if (/^\s*(?:lakhs?|lacs?|crores?|cr\b|thousand|hazaa?r|k\b|लाख|हजार|हज़ार|करोड़|करोड|\(|not\b|maybe|perhaps|approx|around|about|roughly|tentative|negotiable|flexible|only if|if\b|or\b|ya\b|but\b|though|\?|\/|per\b|each\b)/i.test(nextLine)) end = nl + 1 + nextLine.length;
     return source.slice(ve, Math.min(next, end)).replace(/[\s.,;!]/g, '');
   };
   for (const [k, lm] of allLabelled.entries()) {
