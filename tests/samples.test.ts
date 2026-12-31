@@ -75,6 +75,9 @@ describe('the "make it pop" sample (recorded from the real model)', () => {
     // the decision itself is settled by "No stock photos please"; it is the LOGO point that must stay open
     const logo = r.points.find((p) => /basically done/i.test(p.quote))!;
     expect(logo.status).toBe('unclear');
-    expect(r.points.find((p) => /stock photos/i.test(p.quote))!.polarity).toBe('excluded');
+    // "no stock photos" refuses one kind of image, not all media: it stays open (outside review, 31 Dec).
+    const stock = r.points.find((p) => /stock photos/i.test(p.quote))!;
+    expect(stock.polarity).toBe('required');
+    expect(stock.status).toBe('unclear');
   });
 });

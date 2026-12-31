@@ -128,7 +128,12 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
   const ctx = analyzeContext(source, segs, ranges);
   const decisionId = base.decisionId;
   let value = item.value && item.value.raw ? item.value : null;
-  const hasNumeric = !!value && ['money', 'date', 'number', 'duration'].includes(value.type);
+  // "Has a number" comes from the quote too: a model that leaves the value empty (or calls "10k nahi 12k hai" an exclusion)
+  // must not get a plain amount, date or page count past the checks below. Found by an outside review (31 Dec), pinned by
+  // tests/review.test.ts.
+  const quoteText = source.slice(ranges[0].start, ranges[ranges.length - 1].end);
+  const numericDecision = ['budget', 'deadline', 'page_count', 'revisions'].includes(decisionId ?? '') || item.kind === 'budget' || item.kind === 'date';
+  const hasNumeric = (!!value && ['money', 'date', 'number', 'duration'].includes(value.type)) || (numericDecision && /[\d०-९]/.test(quoteText));
 
   // A price or date that belongs to the past or to someone else is not a current requirement: "my last developer
   // charged ₹40,000". Dropped, not Unclear, so it is never asked about or shown as the budget (tests/bakery.test.ts,
@@ -158,7 +163,9 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
     // A stated amount, date or number is never turned into "not needed": "budget 10k nahi 12k hai" / "my budget is not 10k,
     // it is 12k" contrasts two values, and calling that an exclusion would show a quote-verified "Not needed" next to a
     // real budget (Pankaj's break-it test). Which value is meant is a question for the client; resolving it is Round 3 C.
-    else if (polarity === 'required' && hasNumeric) {
+    else if (hasNumeric && (polarity === 'required' || numericDecision)) {
+      // Whatever the model proposed ("excluded" included), a stated number is never turned into "not needed".
+      polarity = 'required';
       status = 'unclear'; reasons.push('the client contrasts two values (“not 10k, 12k”): ask which one is meant');
     }
     else if (polarity === 'required') {
@@ -184,6 +191,10 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
   // not this.
   if (ctx.lacks && status === 'confirmed' && polarity === 'required' && ['media_assets', 'content_text', 'hosting_domain', 'features', 'backend_data'].includes(decisionId ?? ''))
   { status = 'unclear'; reasons.push('the client says they do not have this yet, so who provides it is still open'); }
+  // "No stock photos please" refuses one kind of image. The client still needs photos, so the decision is open, not "Not needed".
+  if (decisionId === 'media_assets' && polarity === 'excluded' && /\b(?:stock|generic|clip ?art|free|template|ai[- ]generated)\b/i.test(quoteText)) {
+    polarity = 'required'; status = 'unclear'; reasons.push('the client refuses one kind of image, not all media: ask who provides the photos');
+  }
   if (ctx.soft && status === 'confirmed') { status = 'unclear'; reasons.push(`optional wording: “${ctx.soft}”`); }
 
   // "about 6 pages", "around 50k": decided in code, because the model sometimes Confirmed them (tests/edge.test.ts,
@@ -212,7 +223,8 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
   if (value) {
     const foldedQuote = ` ${fold(source.slice(ranges[0].start, ranges[ranges.length - 1].end))} `;
     const given = fold(value.raw!); // what the model wrote, before a range may replace it below
-    if (!foldedQuote.includes(` ${given} `) && !ranges.some((r) => fold(source.slice(r.start, r.end)).includes(given))) {
+    // Whole words only: "50k" is not inside "150k".
+    if (!foldedQuote.includes(` ${given} `) && !ranges.some((r) => ` ${fold(source.slice(r.start, r.end))} `.includes(` ${given} `))) {
       status = 'unclear'; reasons.push('the stated value is not inside the quote');
     } else {
       // An amount on the budget decision is money, whatever type the model put on it ("number" for "50k" happens, and
@@ -249,6 +261,11 @@ function verifyItem(item: RawItem, source: string, norm: ReturnType<typeof norma
         value = { ...value, raw: `${lower ? 'at least' : 'up to'} ${value.raw}` };
       }
     }
+  }
+
+  // "5-7 pages": the quote itself is a range even when the model reported only one end as the value.
+  if (['page_count', 'revisions'].includes(decisionId ?? '') && status === 'confirmed' && /\d\s*(?:-|–|—|to|se|ya|or)\s*\d/i.test(quoteText)) {
+    status = 'unclear'; reasons.push('a range, not a number yet: the client has not decided');
   }
 
   // "5 feb ko dukaan khul rahi hai" is the day a shop opens. It may well be when the logo is due, but the client did not
