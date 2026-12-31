@@ -6,6 +6,7 @@
 //   add --out path to write the metrics somewhere other than ./metrics.json
 //
 // Only decisions listed in the gold file are scored; everything else is unconstrained.
+import { valueMatchesQuote } from '../src/core/boundary';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
@@ -66,6 +67,7 @@ export interface Judged {
   requestId: string; decisionId: string; gold: GoldExpect;
   predicted: Status | 'n/a'; evidence: string; polarities: Polarity[];
   statusOk: boolean; quoteOk: boolean; polarityOk: boolean;
+  valueOk: boolean; // every number or amount shown with the evidence is the one the quote states (src/core/boundary.ts)
 }
 
 /** Compare one analysis with its gold labels, decision by decision. */
@@ -80,8 +82,11 @@ export function judge(req: GoldRequest, r: AnalysisResult): Judged[] {
     // polarity is checked whenever the gold file gives one and we show evidence: an Unclear "not needed?" is
     // as misleading to the user as a Confirmed one. Every point we show must have the gold polarity.
     const polarityOk = !gold.polarity || !pts.length || polarities.every((x) => x === gold.polarity);
+    // Added after an outside review (31 Dec): the first evaluation checked status, quote and polarity, so a correct quote
+    // next to a wrong displayed amount still scored as right.
+    const valueOk = pts.every((p) => !p.value?.raw || valueMatchesQuote(p.value.type, p.value.raw, p.quote));
     return { requestId: req.id, decisionId: gold.decisionId, gold, predicted, evidence, polarities,
-      statusOk: predicted === gold.status, quoteOk, polarityOk };
+      statusOk: predicted === gold.status, quoteOk, polarityOk, valueOk };
   });
 }
 
@@ -110,7 +115,7 @@ function quantile(xs: number[], q: number): number | null {
 
 export function metrics(all: Judged[]) {
   // A confirmed decision only counts as correct if its quote and polarity also agree with the gold label.
-  const right = (j: Judged) => j.statusOk && j.quoteOk && j.polarityOk;
+  const right = (j: Judged) => j.statusOk && j.quoteOk && j.polarityOk && j.valueOk;
   const predC = all.filter((j) => j.predicted === 'confirmed');
   const goldC = all.filter((j) => j.gold.status === 'confirmed');
   const goodC = predC.filter((j) => j.gold.status === 'confirmed' && right(j));
@@ -124,7 +129,7 @@ export function metrics(all: Judged[]) {
   })) as Record<Status, { gold: number; predicted: number; correct: number; precision: number | null; recall: number | null; f1: number }>;
   // Unsupported assertion: we say Confirmed, but the gold file says nothing supports it (missing),
   // or the quote we show does not contain the evidence, or the polarity is the opposite.
-  const unsupported = predC.filter((j) => j.gold.status === 'missing' || !j.quoteOk || !j.polarityOk);
+  const unsupported = predC.filter((j) => j.gold.status === 'missing' || !j.quoteOk || !j.polarityOk || !j.valueOk);
   const overconfirmed = predC.filter((j) => j.gold.status === 'unclear');
   return {
     labelled: all.length,
