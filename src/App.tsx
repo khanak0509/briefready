@@ -34,8 +34,8 @@ import ErrorBoundary from './ui/ErrorBoundary';
 // fails, the ErrorBoundary around it (see the render below) shows a toast instead of blanking the app.
 const CommandPalette = lazy(() => import('./ui/Palette').catch(() => new Promise<typeof import('./ui/Palette')>((res, rej) => setTimeout(() => import('./ui/Palette').then(res, rej), 600))));
 
-// Same 6,000-character limit the server enforces (README: Server safeguards). The textarea allows MAX + 500 so we can
-// say "only the first 6,000 characters were used" instead of silently refusing the paste.
+// Same 6,000-character limit the server enforces (README: Server safeguards). The textarea itself allows 50,000 so we can
+// say how much of a long paste was NOT read instead of silently refusing it (clipForAnalysis cuts at a safe place).
 const MAX = 6000;
 const TYPE_LABEL: Record<ProjectType, string> = { website: 'Website', app: 'App', other: 'Other' };
 type Phase = 'idle' | 'rules' | 'done' | 'failed';

@@ -8,7 +8,7 @@
 
 import { RELATIVE_DATE_RE } from './lexicon';
 
-// `hi` is set for a range ("15-20k"); amount is then the low end. `currency` is read but nothing compares it yet.
+// `hi` is set for a range ("15-20k"); amount is then the low end. `currency` is read and compared when two budgets are checked for a conflict (verify.ts, markConflicts).
 export interface Money { amount: number; hi?: number; currency: 'INR' | 'USD' | 'unknown' }
 // endDay/endMonth are only set for ranges such as "10-15 Jan"
 export interface DateVal { day?: number; month?: number; year?: number; endDay?: number; endMonth?: number; relative?: boolean }

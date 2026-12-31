@@ -65,7 +65,7 @@ It works on a phone, from the keyboard (⌘K / Ctrl+K opens every action), in En
 
 Fair question, and we tried. We ran three realistic client messages through the same model BriefReady uses (`gpt-5.4-mini`), with one plain prompt, and compared.
 
-The plain brief was readable, asked good questions, understood “photos nahi hai abhi”, and even listed a family disagreement that **we do not flag yet**. But across the three messages it put **seven approximate, relative or hedged statements under “Confirmed”**: “budget is around 60k”, “live by end of January”, “launch date: 10th of next month”. And it cannot show you which words are the client's.
+The plain brief was readable, asked good questions, understood “photos nahi hai abhi”, and even listed a family disagreement that **we do not flag yet**. But across the three messages it put **seven approximate, relative or hedged statements under “Confirmed”**: “budget is around 60k”, “live by end of January”, “launch date: 10th of next month”. And it gives no clickable link from each line to the client's words (its saved outputs do quote the client in places).
 
 That is the difference: not smarter answers, but **answers you can check**. (Three messages is an illustration, not a benchmark, and they are the only three we tried. The messages, the exact prompt and the full outputs are in [`docs/PLAIN-PROMPT.md`](docs/PLAIN-PROMPT.md), and `scripts/plain-baseline.ts` re-runs it. The real benchmark is our Round 3 plan.)
 
@@ -75,12 +75,12 @@ That is the difference: not smarter answers, but **answers you can check**. (Thr
 
 ![The six steps: mask noise, rule scan, one model call, verify, settle, compose. Only step 3 calls a model.](docs/img/pipeline.svg)
 
-A language model that paraphrases and fills gaps writes a brief that *sounds* right and is wrong. So here the model **never writes anything you read**. It can only point at words in the request. Our code then:
+A language model that paraphrases and fills gaps writes a brief that *sounds* right and is wrong. So here the model **never writes the sentences of the brief**; templates do, and a value shown comes from a verified quote. It can only point at words in the request. Our code then:
 
 - **rejects** any quote that is not in the text (exact matching, **no fuzzy matching**, on purpose),
 - **corrects** a negation (“I don't need online payments” becomes *Not needed*),
 - **drops** someone else's or a past price (“my last developer charged ₹40,000”),
-- **moves to Unclear** anything hedged, vague or approximate (“maybe”, “ASAP”, “around 30k”),
+- **moves to Unclear** recognised hedges, vague words and approximate wording (“maybe”, “ASAP”, “around 30k”),
 - and **writes every sentence itself**, from templates.
 
 If the model is down or slow, **rules-only mode** still works and says so on screen.
@@ -129,7 +129,7 @@ The full list, including what we decided was *not* a bug, is in [`docs/USER-TEST
 
 ```bash
 npm install
-npm test                 # 460+ tests: matching, context rules, values, schema, failover, API, samples, UI
+npm test                 # 520+ tests: matching, context rules, values, schema, failover, API, samples, UI
 npm run typecheck && npm run build
 npm run dev              # http://localhost:5173 (samples and rules-only work with no key)
 ```
@@ -177,7 +177,7 @@ Who did what, commit by commit: [`CONTRIBUTIONS.md`](CONTRIBUTIONS.md).
 
 ## Known limits
 
-- A client correcting themselves (“3k… no wait, 5k”) is flagged as a conflict and left Unclear, not resolved.
+- A client correcting themselves (“3k… no wait, 5k”) is often flagged as a conflict and left Unclear, not resolved; not every phrasing is detected.
 - A family disagreement (“cousin wants minimal, mummy wants a chef mascot”) is not flagged yet.
 - English, Hinglish and basic Hindi in Devanagari only. One model measured. The first request after the site has been idle can take a few seconds longer.
 - A real quote can still carry a wrong label. The interface makes that quick to spot, and the user decides.

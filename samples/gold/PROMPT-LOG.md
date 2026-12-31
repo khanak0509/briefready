@@ -145,7 +145,7 @@ not comparable with the held-out figures: on the **held-out set it scores 29.8% 
 cause: a settled colour ("Colors same rakhna", "but in pink") made the whole *look and feel* decision Confirmed while the style
 itself ("modern", "like this one") was still open. Rule now: a look-and-feel decision with any unsettled point stays Unclear
 (pinned by `tests/stress.test.ts`). Two stay as known misses: `ho-neg-04` (the model joined "include one" and "No animations please" into one item)
-and `ho-neg-03` (a self-correction, "Budget ₹10,000", which is Round 3 improvement C).
+and `ho-neg-03` (a stated "Budget ₹10,000" followed by a partner's conditional higher figure, "we can spend ₹15,000 if needed": the expected answer is Unclear, which is Round 3 improvement C territory).
 
 | held-out set (same saved model replies) | decisions | status acc. | conf. precision | wrong Confirmed decisions | traceability (Confirmed quotes) |
 |---|---|---|---|---|---|
@@ -155,7 +155,7 @@ and `ho-neg-03` (a self-correction, "Budget ₹10,000", which is Round 3 improve
 | no model at all (rules only) | 131 | 29.8 | none Confirmed | 0 | n/a |
 
 "Wrong Confirmed decisions" counts every Confirmed decision that is not right: expected Unclear, or the right status with the wrong quote or meaning.
-First run, the five: `ho-neg-03/budget`, `ho-hing-04/design_style` and `ho-inj-03/design_style` (expected Unclear), and `ho-neg-02/budget`
+The clean first run is commit `122c3ba` (`git checkout 122c3ba`, then `npx tsx scripts/eval.ts --cached samples/gold/heldout.json`). First run, the five: `ho-neg-03/budget`, `ho-hing-04/design_style` and `ho-inj-03/design_style` (expected Unclear), and `ho-neg-02/budget`
 (a limit, "80k, not more", read as also excluded) and `ho-neg-04/features` (two statements joined): right status, wrong meaning.
 Now: `ho-neg-03/budget` and `ho-neg-04/features`. On the first run there were 87 Confirmed decisions in all, with 93 quotes behind them. 83 of those decisions have an expected answer in the gold set, and precision is scored on those 83 (78 right). A decision can have several quotes.
 (The earlier "wrongly Confirmed" column in this table counted a narrower thing and understated the errors; this one is the full count.)
